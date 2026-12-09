@@ -185,7 +185,7 @@ static void zb_task(void *arg)
             .zed_config = { .ed_timeout = EZB_NWK_ED_TIMEOUT_64MIN, .keep_alive = 4000 },
         },
         .platform_config = {
-            .storage_partition_name = "zb_storage",
+            .storage_partition_name = "zb_nvs",   /* zboss datasets live here (must be nvs-type) */
             .radio_config = { .radio_mode = ESP_ZIGBEE_RADIO_MODE_NATIVE },
         },
     };
@@ -203,9 +203,22 @@ static void zb_task(void *arg)
     vTaskDelete(NULL);
 }
 
+static void nvs_init_partition_or_erase(const char *name)
+{
+    esp_err_t e = nvs_flash_init_partition(name);
+    if (e == ESP_ERR_NVS_NO_FREE_PAGES || e == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase_partition(name));
+        e = nvs_flash_init_partition(name);
+    }
+    ESP_ERROR_CHECK(e);
+}
+
 void app_main(void)
 {
     ESP_ERROR_CHECK(nvs_flash_init());
+    /* zboss keeps its network credentials in "zb_nvs"; it must be opened before the
+     * Zigbee stack starts, or ezb_plat_datasets_init() aborts. */
+    nvs_init_partition_or_erase("zb_nvs");
     wifi_ap_start();
     web_start();
     xTaskCreate(zb_task, "zb", 6144, NULL, 5, NULL);
