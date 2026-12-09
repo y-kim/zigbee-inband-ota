@@ -79,8 +79,9 @@ Image 에 '성공' 응답을 보낸 쪽을 서버로 믿고** 거기서 모든 �
    (설정 → 앱 → 브라우저 → 권한) — 안 켜면 브라우저가 `192.168.4.1` 에 못 닿습니다.
    "인터넷 없음" 경고가 떠도 그대로 연결을 유지하세요.
 3. **`http://192.168.4.1/`** 를 열어 → `.ota`를 올리고, 대상 기기의 **짧은 주소**
-   (16비트 id — SmartThings면 기기의 `networkId`, 예: `0a1b` → `0x0a1b`)를 적고
-   **Update**.
+   (16비트 id — SmartThings면 기기의 `networkId`, 예: `0a1b` → `0x0a1b`)를 적습니다.
+   폰 앱에는 안 나오니 **https://my.smartthings.com/advanced** 에서 찾으세요(기기별
+   Network ID 가 나옵니다). 그런 다음 **Update**.
 
 페이지에 가입 상태·블록 진행·로그가 나옵니다. 전송 중에도 대상은 평소대로 동작하고 맨
 끝에 새 펌웨어로 재부팅합니다. 다른 기기·다른 이미지는 페이지에서 또 하면 됩니다 —
@@ -111,7 +112,8 @@ dependencies:
 
 zb_inband_ota_init(/* 내 노드가 가진 아무 엔드포인트 */ 1);
 zb_inband_ota_set_image_auto(partition, offset);   // 플래시에 이미 있는 raw .ota
-zb_inband_ota_offer(0xABCD, /* 대상 엔드포인트 */ 1);
+zb_inband_ota_offer(0x0927,  /* 대상의 짧은 주소(networkId; 여기선 S60) */
+                    1);      /* 대상의 OTA 엔드포인트(보통 1) */
 
 zb_inband_ota_status_t st;
 zb_inband_ota_get_status(&st);   // st.blocks, st.offset, st.end_status (0 = 성공)

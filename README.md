@@ -84,8 +84,10 @@ never rebuild — the board hosts everything:
    reach the board at `192.168.4.1`. Android may also warn the network "has no
    internet"; stay connected.
 3. Open **`http://192.168.4.1/`** → upload the `.ota`, type the target device's
-   **short address** (its 16-bit id — on SmartThings the device's `networkId`, e.g.
-   `0a1b` → `0x0a1b`), and press **Update**.
+   **short address** (its 16-bit id — on SmartThings this is the device's
+   `networkId`, e.g. `0a1b` → `0x0a1b`). The phone app does not show it; find it at
+   **https://my.smartthings.com/advanced** (your devices are listed with their
+   Network ID). Then press **Update**.
 
 The page shows join state, block progress and a log. The target keeps working during
 the transfer and reboots into the new firmware at the end. To update another device
@@ -118,7 +120,8 @@ Then, after your node has joined a network:
 
 zb_inband_ota_init(/* any endpoint your node owns */ 1);
 zb_inband_ota_set_image_auto(partition, offset);   // a raw .ota already in flash
-zb_inband_ota_offer(0xABCD, /* target endpoint */ 1);
+zb_inband_ota_offer(0x0927,  /* target's short address (its networkId; here the S60) */
+                    1);      /* target's OTA endpoint (usually 1) */
 
 zb_inband_ota_status_t st;
 zb_inband_ota_get_status(&st);   // st.blocks, st.offset, st.end_status (0 = success)

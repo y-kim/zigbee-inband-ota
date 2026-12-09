@@ -75,6 +75,11 @@ esp_err_t zb_inband_ota_set_image_auto(const esp_partition_t *part, uint32_t off
 
 void      zb_inband_ota_clear_image(void);
 
+/* In the calls below, `addr` is the TARGET device's 16-bit short address (its NWK
+ * address — on SmartThings the device's networkId, e.g. 0x0927), and `ep` is the
+ * target's OTA endpoint (usually 1). Not to be confused with zb_inband_ota_init()'s
+ * argument, which is THIS node's own endpoint. */
+
 /* Read the target's OTA attributes (upgrade-server id, current version, status).
  * Changes nothing on the target; useful to confirm the two-way path works. */
 esp_err_t zb_inband_ota_read_attrs(uint16_t addr, uint8_t ep);
