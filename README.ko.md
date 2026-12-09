@@ -131,6 +131,11 @@ zb_inband_ota_get_status(&st);   // st.blocks, st.offset, st.end_status (0 = 성
 `POST /zbota` 로 올리고, `GET /zbota?do=offer&addr=abcd`, `GET /zbota` 로 폴링).
 **인증이 없으니 직접 붙이세요** — 이 엔드포인트는 펌웨어를 밀어넣습니다.
 
+**[`examples/esp32c6_minimal/`](examples/esp32c6_minimal/README.ko.md)** 는
+`idf.py set-target esp32c6 flash monitor` 로 바로 돌릴 수 있는 완결된 ESP32-C6
+예제입니다. 망에 가입한 뒤, `otaimg` 파티션에 구운 이미지를 지정한 기기에 건넵니다.
+기기·펌웨어 고르는 법은 그 README에 있습니다.
+
 ### 이미지 구하기
 
 이 레포는 벤더 펌웨어를 **담지 않습니다**. 커뮤니티 OTA 색인

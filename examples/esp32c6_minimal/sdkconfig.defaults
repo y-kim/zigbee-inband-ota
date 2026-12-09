@@ -1,0 +1,12 @@
+CONFIG_IDF_TARGET="esp32c6"
+
+# Zigbee end device (joins someone else's network; use CONFIG_ZB_ZCZR for a router)
+CONFIG_ZB_ENABLED=y
+CONFIG_ZB_ZED=y
+
+# custom partition table (see partitions.csv — adds the "otaimg" area)
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# the zboss stack task wants a roomy main task stack
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=4096

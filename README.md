@@ -137,6 +137,11 @@ zb_inband_ota_get_status(&st);   // st.blocks, st.offset, st.end_status (0 = suc
 over `POST /zbota`, then `GET /zbota?do=offer&addr=abcd`, and poll `GET /zbota`).
 **It has no auth — add your own**; these endpoints push firmware.
 
+**[`examples/esp32c6_minimal/`](examples/esp32c6_minimal/)** is a complete, tiny
+ESP32-C6 project you can `idf.py set-target esp32c6 flash monitor`: it joins a
+network, then serves an image (flashed into an `otaimg` partition) to the device
+you name. Its README walks through choosing the device and the firmware.
+
 ### Getting the image
 
 This repo does **not** bundle vendor firmware. The community OTA index

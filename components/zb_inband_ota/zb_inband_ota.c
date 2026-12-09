@@ -368,6 +368,21 @@ esp_err_t zb_inband_ota_set_image(const esp_partition_t *part, uint32_t offset, 
     return ESP_OK;
 }
 
+esp_err_t zb_inband_ota_set_image_auto(const esp_partition_t *part, uint32_t offset)
+{
+    if (!part) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    uint8_t hdr[56];
+    if (esp_partition_read(part, offset, hdr, sizeof(hdr)) != ESP_OK) {
+        return ESP_FAIL;
+    }
+    if (rd32(hdr) != OTA_FILE_MAGIC) {
+        return ESP_ERR_INVALID_ARG;       /* no .ota file flashed here */
+    }
+    return zb_inband_ota_set_image(part, offset, rd32(hdr + 52));
+}
+
 void zb_inband_ota_clear_image(void)
 {
     s.armed = false;

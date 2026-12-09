@@ -68,6 +68,11 @@ esp_err_t zb_inband_ota_init(uint8_t src_endpoint);
  * must equal `size`. On success the server is "armed".
  */
 esp_err_t zb_inband_ota_set_image(const esp_partition_t *part, uint32_t offset, uint32_t size);
+
+/* Same, but take the size from the OTA header's total-size field — point it at a
+ * partition you flashed a raw .ota into and you need not track the file length. */
+esp_err_t zb_inband_ota_set_image_auto(const esp_partition_t *part, uint32_t offset);
+
 void      zb_inband_ota_clear_image(void);
 
 /* Read the target's OTA attributes (upgrade-server id, current version, status).
