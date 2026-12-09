@@ -67,32 +67,33 @@ older version afterward is usually not possible, so pick the image deliberately.
 - The vendor **`.ota`** image for your device (e.g. from
   [Koenkk/zigbee-OTA](https://github.com/Koenkk/zigbee-OTA); not included here).
 
-### One command
+### Flash once, then use a browser
 
 ```sh
 . $HOME/esp/esp-idf/export.sh      # load ESP-IDF
-./flash.sh
+./flash.sh                         # asks only for the serial port
 ```
 
-`flash.sh` asks for the serial port, the **target device's short address** (its
-16-bit id — on SmartThings this is the device's `networkId`, e.g. `0a1b` →
-`0x0a1b`), and the path to your `.ota`. Then it builds, flashes and opens the
-monitor.
+(Or flash a prebuilt binary from the build artifacts with `esptool`.) After that you
+never rebuild — the board hosts everything:
 
-On the **first** boot, open "add device" on your hub so the C6 joins. Once joined it
-loads the image and serves it, logging progress until `end=0` (success). The target
-keeps working during the transfer and reboots into the new firmware at the end.
+1. On the **first** boot, open "add device" on your hub so the C6 joins (one tap).
+2. Connect a phone/PC to the board's Wi-Fi network **`lynnai-ota`** (password
+   `otaflash`).
+3. Open **`http://192.168.4.1/`** → upload the `.ota`, type the target device's
+   **short address** (its 16-bit id — on SmartThings the device's `networkId`, e.g.
+   `0a1b` → `0x0a1b`), and press **Update**.
 
-### By hand, or with a prebuilt binary
+The page shows join state, block progress and a log. The target keeps working during
+the transfer and reboots into the new firmware at the end. To update another device
+or serve another image, just use the page again — no reflash.
 
-- Edit the target in `main/app_main.c` (or let `flash.sh` write `main/target_config.h`),
-  drop your image at `firmware/image.ota`, then `idf.py -p <PORT> flash monitor`.
-- Full walk-through, expected log output and a troubleshooting table are in the C6
-  project files; the key facts are above.
-
-If `blocks` never climbs, the device did not take the offer — the firmware also
-sends a notify and can claim the server slot; see
+If **blocks** never climbs, the device did not take the offer — use the page's
+**Notify**, then **Claim server**; see
 [Will it work with my device?](#will-it-work-with-my-device).
+
+(Prefer the terminal? You can still pre-bake an image at `firmware/image.ota` and drive
+it over serial — the component API is in part B.)
 
 ## B — Use as a component (your own project)
 
