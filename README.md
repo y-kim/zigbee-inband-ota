@@ -78,8 +78,11 @@ older version afterward is usually not possible, so pick the image deliberately.
 never rebuild — the board hosts everything:
 
 1. On the **first** boot, open "add device" on your hub so the C6 joins (one tap).
-2. Connect a phone/PC to the board's Wi-Fi network **`lynnai-ota`** (password
-   `otaflash`).
+2. Connect a phone/PC to the board's Wi-Fi network **`zigbee-ota`** (password
+   `otaflash`). On **Android**, allow the browser's **Nearby devices** permission
+   (Settings → Apps → your browser → Permissions) — without it the browser cannot
+   reach the board at `192.168.4.1`. Android may also warn the network "has no
+   internet"; stay connected.
 3. Open **`http://192.168.4.1/`** → upload the `.ota`, type the target device's
    **short address** (its 16-bit id — on SmartThings the device's `networkId`, e.g.
    `0a1b` → `0x0a1b`), and press **Update**.

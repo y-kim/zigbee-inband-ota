@@ -37,8 +37,11 @@ idf.py -p "$PORT" flash monitor
 cat <<'EOF'
 
 Next:
-  1. open "add device" on your hub so the C6 joins (first boot only)
-  2. connect a phone/PC to the Wi-Fi network  lynnai-ota  (password: otaflash)
+  1. open "add device" on your hub so the C6 joins (first boot only; it keeps
+     retrying until it joins, so do this soon after flashing)
+  2. connect a phone/PC to the Wi-Fi network  zigbee-ota  (password: otaflash)
+     - on Android, allow the browser's "Nearby devices" permission, else it
+       cannot reach 192.168.4.1
   3. open  http://192.168.4.1/  → upload the .ota, enter the device's short
      address, press Update.
 EOF

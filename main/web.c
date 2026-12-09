@@ -10,15 +10,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include "esp_http_server.h"
-#include "esp_ota_ops.h"
 #include "esp_partition.h"
 #include "esp_log.h"
 #include "zb_inband_ota.h"
 #include "web.h"
 
 static const char *TAG = "web";
-
-#define IMG_AREA 0x40000U
 
 extern const char index_html_start[] asm("_binary_index_html_start");
 extern const char index_html_end[]   asm("_binary_index_html_end");
@@ -106,23 +103,23 @@ static esp_err_t image_post(httpd_req_t *req)
 {
     const char *msg = "ok";
     int total = req->content_len, got = 0;
-    const esp_partition_t *part = esp_ota_get_next_update_partition(NULL);
+    /* the image lives in the dedicated "otaimg" data partition (see partitions.csv) */
+    const esp_partition_t *part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, 0x40, "otaimg");
     char *buf = NULL;
     zb_inband_ota_status_t st;
     zb_inband_ota_get_status(&st);
 
     if (st.active) {
         msg = "busy — stop the current transfer first";
-    } else if (!part || part == esp_ota_get_running_partition() || part->size < IMG_AREA) {
-        msg = "no spare partition for the image";
-    } else if (total < 64 || total > (int)IMG_AREA) {
-        msg = "bad size (64 bytes .. 256 KB)";
+    } else if (!part) {
+        msg = "no 'otaimg' partition";
+    } else if (total < 64 || total > (int)part->size) {
+        msg = "bad size";
     } else if (!(buf = malloc(2048))) {
         msg = "no mem";
     } else {
-        uint32_t base = part->size - IMG_AREA;
         zb_inband_ota_clear_image();
-        esp_err_t e = esp_partition_erase_range(part, base, IMG_AREA);
+        esp_err_t e = esp_partition_erase_range(part, 0, part->size);
         int idle = 0;
         while (e == ESP_OK && got < total) {
             int want = total - got < 2048 ? total - got : 2048;
@@ -130,11 +127,11 @@ static esp_err_t image_post(httpd_req_t *req)
             if (r == HTTPD_SOCK_ERR_TIMEOUT && ++idle < 6) continue;
             idle = 0;
             if (r <= 0) { e = ESP_FAIL; break; }
-            e = esp_partition_write(part, base + got, buf, r);
+            e = esp_partition_write(part, got, buf, r);
             got += r;
         }
         if (e != ESP_OK || got != total) msg = "receive/write failed";
-        else if (zb_inband_ota_set_image_auto(part, base) != ESP_OK) msg = "not a valid .ota file";
+        else if (zb_inband_ota_set_image_auto(part, 0) != ESP_OK) msg = "not a valid .ota file";
         else msg = "image loaded";
         free(buf);
     }

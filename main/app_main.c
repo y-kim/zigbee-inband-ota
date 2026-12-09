@@ -15,6 +15,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
+#include "esp_timer.h"
+#include "esp_partition.h"
 #include "nvs_flash.h"
 #include "esp_event.h"
 #include "esp_netif.h"
@@ -31,7 +33,7 @@
 
 #define MY_ENDPOINT        1
 #define ALL_CHANNELS_MASK  0x07FFF800U   /* 2.4 GHz channels 11..26 */
-#define AP_SSID            "lynnai-ota"
+#define AP_SSID            "zigbee-ota"
 #define AP_PASS            "otaflash"      /* >= 8 chars; change to taste */
 
 static const char *TAG = "app";
@@ -44,6 +46,12 @@ static void on_joined(void)
     g_zb_joined = true;
     ESP_LOGI(TAG, "joined: short 0x%04hx, channel %d", g_zb_addr, g_zb_ch);
     zb_inband_ota_init(MY_ENDPOINT);
+    /* if an image was pre-baked into "otaimg" (firmware/image.ota), arm it so the
+     * page shows it ready; a browser upload overwrites it. */
+    const esp_partition_t *img = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, 0x40, "otaimg");
+    if (img) {
+        zb_inband_ota_set_image_auto(img, 0);
+    }
 }
 
 /* --- Wi-Fi SoftAP (hosts the web UI) --- */
@@ -70,6 +78,50 @@ static void wifi_ap_start(void)
     ESP_LOGI(TAG, "Wi-Fi AP '%s' up (pass '%s') — browse http://192.168.4.1/", AP_SSID, AP_PASS);
 }
 
+/* Wi-Fi and Zigbee share the C6's one 2.4 GHz radio. A join scan sweeps every
+ * channel and would stall the SoftAP, so we drop the AP for the few seconds of a
+ * scan and bring it back between tries. Once joined there are no more scans, so the
+ * AP stays up for good. The paused flag keeps pause/resume idempotent (ported from
+ * lynnai-hub's hub_wifi_radio_pause/_resume). Config survives esp_wifi_stop, so
+ * resume is just esp_wifi_start. */
+static bool s_radio_paused;
+
+static void radio_pause(void)
+{
+    if (s_radio_paused) return;
+    s_radio_paused = true;
+    esp_wifi_stop();                     /* yield the radio to the scan */
+}
+
+static void radio_resume(void)
+{
+    if (!s_radio_paused) return;
+    s_radio_paused = false;
+    esp_wifi_start();                    /* back to the saved AP config */
+}
+
+static void steer(void)
+{
+    if (!g_zb_joined) {
+        radio_pause();
+    }
+    ezb_bdb_start_top_level_commissioning(EZB_BDB_MODE_NETWORK_STEERING);
+}
+
+/* Run steer() from a timer, not from inside the signal handler — starting
+ * commissioning (and stopping Wi-Fi) must not block the zboss callback. */
+static esp_timer_handle_t s_retry;
+static void retry_cb(void *arg) { (void)arg; steer(); }
+static void schedule_steer(uint32_t ms)
+{
+    if (!s_retry) {
+        const esp_timer_create_args_t t = { .callback = retry_cb, .name = "steer" };
+        if (esp_timer_create(&t, &s_retry) != ESP_OK) return;
+    }
+    esp_timer_stop(s_retry);
+    esp_timer_start_once(s_retry, (uint64_t)ms * 1000);
+}
+
 /* --- Zigbee stack --- */
 static bool signal_handler(const ezb_app_signal_t *sig)
 {
@@ -84,24 +136,24 @@ static bool signal_handler(const ezb_app_signal_t *sig)
         if (st == EZB_BDB_STATUS_SUCCESS) {
             if (ezb_bdb_is_factory_new()) {
                 ESP_LOGI(TAG, "not joined yet — steering (open 'add device' on your hub)");
-                ezb_bdb_start_top_level_commissioning(EZB_BDB_MODE_NETWORK_STEERING);
+                schedule_steer(200);
             } else {
                 on_joined();
             }
         } else {
             ESP_LOGW(TAG, "stack start failed (0x%02x) — retrying steering in 5s", st);
-            vTaskDelay(pdMS_TO_TICKS(5000));
-            ezb_bdb_start_top_level_commissioning(EZB_BDB_MODE_NETWORK_STEERING);
+            schedule_steer(5000);
         }
     } break;
     case EZB_BDB_SIGNAL_STEERING: {
         ezb_bdb_comm_status_t st = *((ezb_bdb_comm_status_t *)ezb_app_signal_get_params(sig));
         if (st == EZB_BDB_STATUS_SUCCESS) {
             on_joined();
+            radio_resume();              /* scans done — AP back for good */
         } else {
+            radio_resume();              /* bring the AP up during the wait */
             ESP_LOGW(TAG, "join failed (0x%02x) — is the hub in 'add device' mode? retry in 10s", st);
-            vTaskDelay(pdMS_TO_TICKS(10000));
-            ezb_bdb_start_top_level_commissioning(EZB_BDB_MODE_NETWORK_STEERING);
+            schedule_steer(10000);
         }
     } break;
     default:
