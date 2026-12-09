@@ -47,7 +47,7 @@
   <div class="card">
     <label>2 — Target device</label>
     <div class="row">
-      <div><label class="k">short address (hex)</label><input id="addr" placeholder="0x1a2b"></div>
+      <div><label class="k">Network ID (hex)</label><input id="addr" placeholder="1a2b"></div>
       <div><label class="k">endpoint</label><input id="ep" value="1"></div>
     </div>
     <div class="btns">
@@ -56,6 +56,7 @@
       <button class="sec" id="notify">Notify</button>
       <button class="sec" id="claim">Claim server</button>
       <button class="sec" id="stop">Stop</button>
+      <button class="sec" id="reset">Clear</button>
     </div>
     <p class="mut" style="margin:.6em 0 0">If "Update" does not move <b>blocks</b>, try Notify, then Claim.</p>
   </div>
@@ -79,22 +80,35 @@
        ? ("image: ver "+hx(s.image.ver)+", "+s.image.size+" bytes (manu "+hx(s.image.manu)+", type "+s.image.type+")")
        : "no image loaded";
     var pct = (s.image && s.image.size && s.offset) ? Math.min(100, Math.round(s.offset*100/s.image.size)) : 0;
+    var dev = s.cur_ver_valid ? "  ·  device firmware "+hx(s.cur_ver) : "";
     var done = s.end_status===0 ? " ✓ done" : (s.end_status>0 ? " ✗ device status "+s.end_status : "");
-    var stall = (s.offer_wait_s>=8 && s.blocks===0 && !(s.end_status>=0))
-       ? " <span class=warn>· device did not start ("+s.offer_wait_s+"s) — likely already up to date, or the image is not newer. Try Notify/Claim.</span>"
-       : "";
+    var note = "";
+    if(!(s.end_status>=0) && s.blocks===0){
+      var imgv = s.image && s.image.armed ? s.image.ver : null;
+      if(s.resp_wait_s>=6 && !s.cur_ver_valid){
+        // never got any reply from this address → wrong Network ID / device not there
+        note = " <span class=warn>· no reply from Network ID "+(s.addr||"?")+" — check the ID (press Read to confirm the device exists).</span>";
+      } else if(s.offer_wait_s>=8 && s.cur_ver_valid && imgv!==null && s.cur_ver>=imgv){
+        note = " <span class=warn>· already up to date (device "+hx(s.cur_ver)+" ≥ image "+hx(imgv)+") — nothing to send.</span>";
+      } else if(s.offer_wait_s>=8){
+        note = " <span class=warn>· device did not start the transfer — try Notify, then Claim.</span>";
+      }
+    }
     $("stat").innerHTML = "status: " + (s.active?"<b>active</b>":"idle")
-       + " · blocks "+s.blocks+" · "+pct+"%"+done+stall;
+       + " · blocks "+s.blocks+" · "+pct+"%"+dev+done+note;
     if(Array.isArray(s.log)) $("log").textContent = s.log.join("\n") || "—";
   }
   function poll(){ fetch("/status").then(function(r){return r.json();}).then(render).catch(function(){}); }
   function doOp(op){ return fetch("/do?do="+op+"&"+q()).then(function(r){return r.json();}).then(render); }
 
   $("read").onclick   = function(){ doOp("read"); };
-  $("offer").onclick  = function(){ doOp("offer"); };
+  // Update: read the device version first (so a non-answer = wrong ID, and an
+  // answer with an equal/newer version = "already up to date"), then offer.
+  $("offer").onclick  = function(){ doOp("read"); setTimeout(function(){ doOp("offer"); }, 900); };
   $("notify").onclick = function(){ doOp("notify"); };
   $("claim").onclick  = function(){ doOp("claim"); };
   $("stop").onclick   = function(){ doOp("stop"); };
+  $("reset").onclick  = function(){ doOp("reset"); };
 
   $("send").onclick = function(){
     var f = $("file").files[0];

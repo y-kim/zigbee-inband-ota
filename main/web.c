@@ -42,12 +42,14 @@ static void send_status(httpd_req_t *req, const char *msg)
         "\"active\":%s,\"addr\":\"%04x\",\"ep\":%u,"
         "\"image\":{\"armed\":%s,\"size\":%lu,\"manu\":%u,\"type\":%u,\"ver\":%lu},"
         "\"blocks\":%lu,\"offset\":%lu,\"rereq\":%lu,\"tx_err\":%lu,"
-        "\"end_status\":%d,\"elapsed_s\":%ld,\"offer_wait_s\":%ld,\"log\":[",
+        "\"end_status\":%d,\"elapsed_s\":%ld,\"offer_wait_s\":%ld,\"resp_wait_s\":%ld,"
+        "\"cur_ver\":%lu,\"cur_ver_valid\":%s,\"log\":[",
         msg, g_zb_joined ? "true" : "false", g_zb_addr, g_zb_ch,
         st.active ? "true" : "false", st.addr, st.ep,
         st.armed ? "true" : "false", (unsigned long)st.size, st.manu, st.type, (unsigned long)st.ver,
         (unsigned long)st.blocks, (unsigned long)st.offset, (unsigned long)st.rereq, (unsigned long)st.tx_err,
-        st.end_status, st.elapsed_s, st.offer_wait_s);
+        st.end_status, st.elapsed_s, st.offer_wait_s, st.resp_wait_s,
+        (unsigned long)st.cur_ver, st.cur_ver_valid ? "true" : "false");
     for (uint32_t i = 0; i < st.log_count && n < 2800 - ZB_INBAND_OTA_LOG_LEN - 8; i++) {
         char line[ZB_INBAND_OTA_LOG_LEN];
         memcpy(line, st.log[i], sizeof(line));
@@ -80,6 +82,9 @@ static esp_err_t do_get(httpd_req_t *req)
     const char *msg = "ok";
     if (!strcmp(op, "stop")) {
         zb_inband_ota_stop();
+    } else if (!strcmp(op, "reset")) {
+        zb_inband_ota_clear_log();
+        msg = "cleared";
     } else if (addr == 0x0000 || addr >= 0xfff8) {
         msg = "need a target short address";
     } else if (!strcmp(op, "read")) {

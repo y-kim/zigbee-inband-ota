@@ -50,6 +50,10 @@ typedef struct {
     long     idle_s;          /* seconds since last frame from target (-1 if idle) */
     long     offer_wait_s;    /* seconds since an offer with still no block (-1 = n/a);
                                  a large value means the device declined or ignored */
+    long     resp_wait_s;     /* seconds since the last op with no reply (-1 = replied/idle);
+                                 large = target never answered (wrong address / not there) */
+    uint32_t cur_ver;         /* target's current firmware version (valid only if below) */
+    bool     cur_ver_valid;   /* a Read got the target's CurrentFileVersion */
     uint32_t log_count;       /* number of valid lines in log[] (<= LOG_LINES) */
     char     log[ZB_INBAND_OTA_LOG_LINES][ZB_INBAND_OTA_LOG_LEN];  /* oldest..newest */
 } zb_inband_ota_status_t;
@@ -76,6 +80,10 @@ esp_err_t zb_inband_ota_set_image(const esp_partition_t *part, uint32_t offset, 
 esp_err_t zb_inband_ota_set_image_auto(const esp_partition_t *part, uint32_t offset);
 
 void      zb_inband_ota_clear_image(void);
+
+/* Clear the status log and the derived messages (device version, offer/decline state).
+ * Does not touch the loaded image or an active transfer. */
+void      zb_inband_ota_clear_log(void);
 
 /* In the calls below, `addr` is the TARGET device's 16-bit short address (its NWK
  * address — on SmartThings the device's networkId, e.g. 0x0927), and `ep` is the

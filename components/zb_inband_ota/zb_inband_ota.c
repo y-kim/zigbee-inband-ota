@@ -58,7 +58,9 @@ static struct {
     uint32_t rx, tx, tx_err, blocks, rereq;
     uint32_t last_off;
     uint32_t peer_ver;
-    int64_t  start_us, last_rx_us, done_us, offer_us;
+    int64_t  start_us, last_rx_us, done_us, offer_us, op_us;
+    uint32_t cur_ver;             /* target's CurrentFileVersion, from a Read */
+    bool     cur_ver_valid;
     int      end_status;
 
     esp_timer_handle_t timer;
@@ -88,6 +90,20 @@ static inline uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | (p[1] <
 static inline uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
 static inline void wr16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
 static inline void wr32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }
+
+/* Byte length of a ZCL value by its data type tag (enough for OTA attributes). */
+static int zcl_vlen(uint8_t t)
+{
+    switch (t) {
+    case 0x10: case 0x18: case 0x20: case 0x28: case 0x30: return 1;
+    case 0x19: case 0x21: case 0x29: case 0x31: return 2;
+    case 0x22: case 0x2a: return 3;
+    case 0x23: case 0x2b: case 0x39: return 4;
+    case 0x25: case 0x2d: return 6;
+    case 0x27: case 0x2f: case 0xf0: case 0xf1: return 8;
+    default: return -1;
+    }
+}
 
 /* Hold the Zigbee lock when calling. */
 static bool send_frame(const uint8_t *zcl, uint16_t len)
@@ -228,7 +244,28 @@ static bool on_aps(const ezb_apsde_data_ind_t *ind)
     const uint8_t *p = a + h;
     int pl = ln - h;
     if ((fc & 0x03) == 0) {        /* general command (read attr rsp, default rsp, ...) */
-        note("general cmd 0x%02x (%d bytes)", cmd, pl);
+        if (cmd == 0x01) {        /* Read Attributes Response — pull CurrentFileVersion (0x0002) */
+            int i = 0;
+            while (i + 3 <= pl) {
+                uint16_t aid = rd16(p + i);
+                uint8_t st = p[i + 2];
+                i += 3;
+                if (st != 0x00) {           /* unsupported/failed record: no type+value */
+                    continue;
+                }
+                if (i >= pl) break;
+                int vlen = zcl_vlen(p[i++]);
+                if (vlen < 0 || i + vlen > pl) break;
+                if (aid == 0x0002 && vlen == 4) {
+                    s.cur_ver = rd32(p + i);
+                    s.cur_ver_valid = true;
+                    note("device firmware ver 0x%08lx", (unsigned long)s.cur_ver);
+                }
+                i += vlen;
+            }
+        } else {
+            note("general cmd 0x%02x (%d bytes)", cmd, pl);
+        }
         return true;
     }
     if (fc & 0x08) {               /* server->client direction is not ours */
@@ -266,6 +303,7 @@ static void session_end_locked(const char *why)
     }
     s.active = false;
     s.offer_us = 0;
+    s.op_us = 0;
     ezb_nwk_set_keepalive_interval(s.saved_ka);
     note("session end: %s", why);
 }
@@ -315,13 +353,14 @@ static esp_err_t session_send(uint16_t addr, uint8_t ep, const uint8_t *zcl, uin
             s.rx = s.tx = s.tx_err = s.blocks = s.rereq = 0;
             s.end_status = -1;
             s.start_us = 0;
+            s.cur_ver_valid = false;          /* new target — forget its version */
         }
         if (!s.active) {
             s.saved_ka = ezb_nwk_get_keepalive_interval();
         }
         s.addr = addr;
         s.ep = ep;
-        s.last_rx_us = esp_timer_get_time();
+        s.op_us = s.last_rx_us = esp_timer_get_time();   /* op sent; a reply makes last_rx_us > op_us */
         s.active = true;
         ezb_nwk_set_keepalive_interval(fast ? KA_FAST_MS : KA_SLOW_MS);
         r = send_frame(zcl, len) ? ESP_OK : ESP_FAIL;
@@ -388,6 +427,16 @@ esp_err_t zb_inband_ota_set_image_auto(const esp_partition_t *part, uint32_t off
 void zb_inband_ota_clear_image(void)
 {
     s.armed = false;
+}
+
+void zb_inband_ota_clear_log(void)
+{
+    portENTER_CRITICAL(&s_mux);
+    s.log_n = 0;
+    portEXIT_CRITICAL(&s_mux);
+    s.end_status = -1;
+    s.offer_us = 0;
+    s.cur_ver_valid = false;
 }
 
 esp_err_t zb_inband_ota_read_attrs(uint16_t addr, uint8_t ep)
@@ -472,6 +521,11 @@ void zb_inband_ota_get_status(zb_inband_ota_status_t *out)
     /* seconds since an offer that produced no block yet (-1 = n/a) — a stall here
      * means the device declined (already up to date / image not newer) or ignored us */
     out->offer_wait_s = (s.offer_us && s.blocks == 0) ? (long)((now - s.offer_us) / 1000000) : -1;
+    /* seconds since the last op with NO reply yet (-1 = replied or idle): a large
+     * value means the target never answered — wrong Network ID / device not there */
+    out->resp_wait_s = (s.op_us && s.last_rx_us <= s.op_us) ? (long)((now - s.op_us) / 1000000) : -1;
+    out->cur_ver = s.cur_ver;
+    out->cur_ver_valid = s.cur_ver_valid;
 
     portENTER_CRITICAL(&s_mux);
     uint32_t total = s.log_n;
