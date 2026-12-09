@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zigbee in-band OTA</title>
+<style>
+  :root { color-scheme: light dark; --fg:#111; --mut:#666; --bg:#fff; --card:#f4f4f5; --acc:#2d7; --bd:#ddd; }
+  @media (prefers-color-scheme: dark){ :root{ --fg:#eee; --mut:#999; --bg:#111; --card:#1b1b1d; --acc:#2d7; --bd:#333; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,sans-serif; color:var(--fg); background:var(--bg); }
+  main { max-width:560px; margin:0 auto; padding:16px; }
+  h1 { font-size:1.25rem; margin:.4em 0; }
+  p.mut { color:var(--mut); margin:.2em 0 1em; }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:10px; padding:14px; margin:12px 0; }
+  label { display:block; font-weight:600; margin:.6em 0 .2em; }
+  input { width:100%; padding:9px; border:1px solid var(--bd); border-radius:8px; background:var(--bg); color:var(--fg); }
+  .row { display:flex; gap:10px; } .row > div { flex:1; }
+  button { padding:10px 14px; border:0; border-radius:8px; background:var(--acc); color:#042; font-weight:700; cursor:pointer; }
+  button.sec { background:var(--card); color:var(--fg); border:1px solid var(--bd); font-weight:600; }
+  .btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  pre { background:var(--bg); border:1px solid var(--bd); border-radius:8px; padding:10px; overflow:auto; max-height:40vh; margin:0; font-size:12px; }
+  .k { color:var(--mut); } .ok { color:var(--acc); font-weight:700; }
+  .bar { height:8px; background:var(--bd); border-radius:4px; overflow:hidden; margin-top:6px; }
+  .bar > i { display:block; height:100%; width:0; background:var(--acc); transition:width .4s; }
+  .warn { color:#c62; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Zigbee in-band OTA</h1>
+  <p class="mut">Serve a firmware image to one Zigbee device on this hub's network.
+     Join this board to your hub once (open "add device"), then update any device by its short address.</p>
+
+  <div class="card">
+    <div id="hub" class="k">hub: …</div>
+  </div>
+
+  <div class="card">
+    <label>1 — Firmware image (.ota)</label>
+    <input type="file" id="file" accept=".ota,.bin,application/octet-stream">
+    <div class="bar"><i id="up"></i></div>
+    <button id="send" style="margin-top:10px">Upload image</button>
+    <div id="img" class="k" style="margin-top:8px">no image loaded</div>
+  </div>
+
+  <div class="card">
+    <label>2 — Target device</label>
+    <div class="row">
+      <div><label class="k">short address (hex)</label><input id="addr" placeholder="0x1a2b"></div>
+      <div><label class="k">endpoint</label><input id="ep" value="1"></div>
+    </div>
+    <div class="btns">
+      <button id="offer">Update (offer)</button>
+      <button class="sec" id="read">Read</button>
+      <button class="sec" id="notify">Notify</button>
+      <button class="sec" id="claim">Claim server</button>
+      <button class="sec" id="stop">Stop</button>
+    </div>
+    <p class="mut" style="margin:.6em 0 0">If "Update" does not move <b>blocks</b>, try Notify, then Claim.</p>
+  </div>
+
+  <div class="card">
+    <div id="stat" class="k">status: …</div>
+    <pre id="log">—</pre>
+  </div>
+</main>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  function q(){ return "addr=" + encodeURIComponent(($("addr").value||"").replace(/^0x/i,"")) + "&ep=" + encodeURIComponent($("ep").value||"1"); }
+  function hx(n){ return "0x" + (n>>>0).toString(16); }
+
+  function render(s){
+    if(!s) return;
+    $("hub").innerHTML = "hub: " + (s.joined ? "<span class=ok>joined</span> (short "+hx(s.self_addr)+", ch "+s.channel+")"
+                                             : "<span class=warn>not joined — open 'add device' on your hub</span>");
+    $("img").textContent = s.image && s.image.armed
+       ? ("image: ver "+hx(s.image.ver)+", "+s.image.size+" bytes (manu "+hx(s.image.manu)+", type "+s.image.type+")")
+       : "no image loaded";
+    var pct = (s.image && s.image.size && s.offset) ? Math.min(100, Math.round(s.offset*100/s.image.size)) : 0;
+    var done = s.end_status===0 ? " ✓ done" : (s.end_status>0 ? " ✗ device status "+s.end_status : "");
+    $("stat").innerHTML = "status: " + (s.active?"<b>active</b>":"idle")
+       + " · blocks "+s.blocks+" · "+pct+"%"+done;
+    if(Array.isArray(s.log)) $("log").textContent = s.log.join("\n") || "—";
+  }
+  function poll(){ fetch("/status").then(function(r){return r.json();}).then(render).catch(function(){}); }
+  function doOp(op){ return fetch("/do?do="+op+"&"+q()).then(function(r){return r.json();}).then(render); }
+
+  $("read").onclick   = function(){ doOp("read"); };
+  $("offer").onclick  = function(){ doOp("offer"); };
+  $("notify").onclick = function(){ doOp("notify"); };
+  $("claim").onclick  = function(){ doOp("claim"); };
+  $("stop").onclick   = function(){ doOp("stop"); };
+
+  $("send").onclick = function(){
+    var f = $("file").files[0];
+    if(!f){ alert("Choose a .ota file first"); return; }
+    var fr = new FileReader();
+    fr.onload = function(){
+      $("send").disabled = true; $("up").style.width = "30%";
+      fetch("/image", { method:"POST", body: fr.result, headers:{"Content-Type":"application/octet-stream"} })
+        .then(function(r){ return r.json(); })
+        .then(function(s){ $("up").style.width="100%"; render(s); setTimeout(function(){$("up").style.width="0";},800); })
+        .catch(function(){ $("img").textContent = "upload failed"; })
+        .finally(function(){ $("send").disabled = false; });
+    };
+    fr.readAsArrayBuffer(f);
+  };
+
+  poll(); setInterval(poll, 2000);
+})();
+</script>
+</body>
+</html>

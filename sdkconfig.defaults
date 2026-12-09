@@ -10,3 +10,6 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 
 # the zboss stack task wants a roomy main task stack
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=4096
+
+# app is Zigbee + Wi-Fi SoftAP + web server → room + a 4MB flash
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
