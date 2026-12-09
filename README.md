@@ -1,5 +1,7 @@
 # zigbee-inband-ota
 
+**English** · [한국어](README.ko.md)
+
 Act as a Zigbee **OTA upgrade server** for one device on a network you are already
 joined to — **without owning the coordinator**. An ESP-IDF component for
 [esp-zigbee-lib](https://components.espressif.com/components/espressif/esp-zigbee-lib).
