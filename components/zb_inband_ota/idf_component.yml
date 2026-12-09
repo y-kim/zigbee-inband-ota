@@ -1,0 +1,6 @@
+description: "Serve a Zigbee OTA image to one device from a non-coordinator node"
+version: "0.1.0"
+url: "https://github.com/y-kim/zigbee-inband-ota"
+dependencies:
+  idf: ">=5.2"
+  espressif/esp-zigbee-lib: "==2.1.0"

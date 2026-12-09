@@ -1,0 +1,10 @@
+# build output
+build/
+managed_components/
+dependencies.lock
+sdkconfig
+sdkconfig.old
+
+# firmware images are not redistributed here
+*.ota
+*.bin
