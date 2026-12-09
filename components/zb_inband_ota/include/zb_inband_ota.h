@@ -16,7 +16,7 @@
  * your coordinator will not update. The image stays encrypted/validated by the
  * device itself; a broken transfer leaves the old firmware running.
  *
- * Built against espressif/esp-zigbee-lib 2.1.0 (the `ezbee/*` API).
+ * Built against espressif/esp-zigbee-lib 2.1.0 (the ezbee API).
  */
 #pragma once
 #include <stdint.h>

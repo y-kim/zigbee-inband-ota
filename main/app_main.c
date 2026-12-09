@@ -158,7 +158,20 @@ static void create_device(void)
 static void zb_task(void *arg)
 {
     (void)arg;
-    esp_zigbee_config_t config = ESP_ZIGBEE_DEFAULT_CONFIG();
+    /* End device on the native 15.4 radio, credentials in the "zb_storage" partition.
+     * (Espressif's examples hide this behind ESP_ZIGBEE_DEFAULT_CONFIG(), which lives in
+     * their example_common, not in esp-zigbee-lib — so we spell it out here.) */
+    esp_zigbee_config_t config = {
+        .device_config = {
+            .device_type = EZB_NWK_DEVICE_TYPE_END_DEVICE,
+            .install_code_policy = false,
+            .zed_config = { .ed_timeout = EZB_NWK_ED_TIMEOUT_64MIN, .keep_alive = 4000 },
+        },
+        .platform_config = {
+            .storage_partition_name = "zb_storage",
+            .radio_config = { .radio_mode = ESP_ZIGBEE_RADIO_MODE_NATIVE },
+        },
+    };
     ESP_ERROR_CHECK(esp_zigbee_init(&config));
     ESP_ERROR_CHECK(ezb_bdb_set_primary_channel_set(ALL_CHANNELS_MASK));
     ESP_ERROR_CHECK(ezb_app_signal_add_handler(signal_handler));
