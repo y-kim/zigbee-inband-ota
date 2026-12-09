@@ -58,7 +58,7 @@ static struct {
     uint32_t rx, tx, tx_err, blocks, rereq;
     uint32_t last_off;
     uint32_t peer_ver;
-    int64_t  start_us, last_rx_us, done_us;
+    int64_t  start_us, last_rx_us, done_us, offer_us;
     int      end_status;
 
     esp_timer_handle_t timer;
@@ -176,6 +176,7 @@ static void on_block_req(uint8_t seq, const uint8_t *p, int len)
         s.rereq++;
     }
     if (s.blocks == 0) {
+        s.offer_us = 0;                      /* a block arrived — the offer was taken */
         s.start_us = esp_timer_get_time();
         note("transfer start (first off %lu, req %u)", (unsigned long)off, want);
     }
@@ -264,6 +265,7 @@ static void session_end_locked(const char *why)
         return;
     }
     s.active = false;
+    s.offer_us = 0;
     ezb_nwk_set_keepalive_interval(s.saved_ka);
     note("session end: %s", why);
 }
@@ -435,7 +437,11 @@ esp_err_t zb_inband_ota_offer(uint16_t addr, uint8_t ep)
     n += put_file_id(b + n);
     wr32(b + n, s.size);
     n += 4;
-    return session_send(addr, ep, b, (uint16_t)n, true);
+    esp_err_t e = session_send(addr, ep, b, (uint16_t)n, true);
+    if (e == ESP_OK) {
+        s.offer_us = esp_timer_get_time();   /* mark: offered, waiting for a block req */
+    }
+    return e;
 }
 
 void zb_inband_ota_get_status(zb_inband_ota_status_t *out)
@@ -463,6 +469,9 @@ void zb_inband_ota_get_status(zb_inband_ota_status_t *out)
     out->end_status = s.end_status;
     out->elapsed_s = s.start_us ? (long)(((s.end_status >= 0 ? s.done_us : now) - s.start_us) / 1000000) : -1;
     out->idle_s = s.active ? (long)((now - s.last_rx_us) / 1000000) : -1;
+    /* seconds since an offer that produced no block yet (-1 = n/a) — a stall here
+     * means the device declined (already up to date / image not newer) or ignored us */
+    out->offer_wait_s = (s.offer_us && s.blocks == 0) ? (long)((now - s.offer_us) / 1000000) : -1;
 
     portENTER_CRITICAL(&s_mux);
     uint32_t total = s.log_n;

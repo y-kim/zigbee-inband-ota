@@ -80,8 +80,11 @@
        : "no image loaded";
     var pct = (s.image && s.image.size && s.offset) ? Math.min(100, Math.round(s.offset*100/s.image.size)) : 0;
     var done = s.end_status===0 ? " ✓ done" : (s.end_status>0 ? " ✗ device status "+s.end_status : "");
+    var stall = (s.offer_wait_s>=8 && s.blocks===0 && !(s.end_status>=0))
+       ? " <span class=warn>· device did not start ("+s.offer_wait_s+"s) — likely already up to date, or the image is not newer. Try Notify/Claim.</span>"
+       : "";
     $("stat").innerHTML = "status: " + (s.active?"<b>active</b>":"idle")
-       + " · blocks "+s.blocks+" · "+pct+"%"+done;
+       + " · blocks "+s.blocks+" · "+pct+"%"+done+stall;
     if(Array.isArray(s.log)) $("log").textContent = s.log.join("\n") || "—";
   }
   function poll(){ fetch("/status").then(function(r){return r.json();}).then(render).catch(function(){}); }

@@ -48,6 +48,8 @@ typedef struct {
     int      end_status;      /* -1 none; else UpgradeEnd status (0 = success) */
     long     elapsed_s;       /* transfer seconds (-1 before the first block) */
     long     idle_s;          /* seconds since last frame from target (-1 if idle) */
+    long     offer_wait_s;    /* seconds since an offer with still no block (-1 = n/a);
+                                 a large value means the device declined or ignored */
     uint32_t log_count;       /* number of valid lines in log[] (<= LOG_LINES) */
     char     log[ZB_INBAND_OTA_LOG_LINES][ZB_INBAND_OTA_LOG_LEN];  /* oldest..newest */
 } zb_inband_ota_status_t;
