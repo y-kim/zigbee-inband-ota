@@ -2,30 +2,36 @@
 
 **English** · [한국어](README.ko.md)
 
-Act as a Zigbee **OTA upgrade server** for one device on a network you are already
-joined to — **without owning the coordinator**. An ESP-IDF component for
-[esp-zigbee-lib](https://components.espressif.com/components/espressif/esp-zigbee-lib).
+Update a Zigbee device to a newer **official** firmware **while it stays paired to
+your hub** — even when the hub (SmartThings, for example) refuses to offer that
+image. All its routines, automations and device id survive, because you never
+un-pair it.
 
-It exists for one real problem: a Zigbee hub (SmartThings, for example) will only
-offer firmware images that *it* has. If your coordinator has no newer image for a
-device, the device is stuck — even when the vendor has published one. This lets any
-other node you control on the same network hand that device the official image
-directly, without un-pairing it.
+This repo is two things:
 
-The server side here is plain **ZCL OTA Upgrade** — standard, not tied to any
-vendor. It works with any OTA client that will take an image from us; the component
-gives you three ways to get a client to start (see
-[Will it work with my device?](#will-it-work-with-my-device)). SONOFF/Telink is the
-worked example below because that is what was tested, not a limit.
+- **A ready-to-flash ESP32-C6 firmware** (this project) — the easy path. Flash a
+  spare ESP32-C6, join it to your hub once, and it serves the image to the device
+  you name.
+- **A portable ESP-IDF component** ([`components/zb_inband_ota`](components/zb_inband_ota))
+  you can drop into your own esp-zigbee project.
 
-> Tested in production on an ESP32-C6 hub to update a **SONOFF S60ZBTPF** plug from
-> firmware 2.0.2 to 2.1.3 (the version that fixes energy reporting), over the live
-> SmartThings Zigbee network, while the plug stayed paired to SmartThings.
+> Proven in the field: an ESP32-C6 on a live SmartThings network updated a
+> **SONOFF S60ZBTPF** plug from firmware 2.0.2 to 2.1.3 (the version that fixes
+> energy reporting) without un-pairing the plug.
+
+## Why an extra device is needed
+
+The device you want to update speaks only **Zigbee**, and your hub only serves
+images it has. So *something you control, on the same Zigbee network,* has to hand
+it the image. That is the ESP32-C6 here. Joining it to your hub is one "add device"
+tap; it is a normal Zigbee node while it works, and you can remove it afterward.
+(If you run your own coordinator with **Zigbee2MQTT or ZHA**, you do not need this —
+those have built-in OTA; drop the `.ota` into their index and update.)
 
 ## How it works
 
-Zigbee OTA (ZCL cluster `0x0019`) is **pull-based**. The server does not push
-firmware; the device asks for it, block by block:
+Zigbee OTA (ZCL cluster `0x0019`) is **pull-based** — the device fetches the image
+block by block from a "server":
 
 ```
 server → device   Image Notify            "I may have a new image"
@@ -37,136 +43,116 @@ device → server   Upgrade End Req          "got it, CRC ok"
 server → device   Upgrade End Rsp          "apply now"   → device reboots
 ```
 
-Every step is a standard ZCL OTA frame, so serving is vendor-neutral. The one thing
-that varies between devices is **what makes a client start**. The loosest clients —
-including **Telink-based** ones (the SoC in SONOFF and many other Zigbee devices) —
-**treat whoever answers their Query Next Image with a success response as the
-server** and fetch every block from that address, without checking that it is the
-coordinator or trust centre. See
-[`telink_zigbee_sdk` `ota.c`](https://github.com/telink-semi/telink_zigbee_sdk/blob/master/tl_zigbee_sdk/stack/zigbee/ota/ota.c)
-(`ota_queryNextImageRspHandler` sets the server from the response source;
-`ota_imageBlockRspHandler` streams from it).
+Every frame is standard ZCL OTA, so serving is vendor-neutral. The opening used is
+that the loosest clients — **Telink-based** ones (the SoC in SONOFF and many Zigbee
+devices) — **treat whoever answers their Query Next Image with a success response as
+the server** and fetch every block from there, without checking it is the
+coordinator (see
+[`telink_zigbee_sdk/…/ota.c`](https://github.com/telink-semi/telink_zigbee_sdk/blob/master/tl_zigbee_sdk/stack/zigbee/ota/ota.c)).
+This node answers the target's OTA frames and streams an image you supply. It never
+advertises the OTA cluster, so no other device is affected.
 
-So from any node already on the network this component:
+**Safe to try:** the vendor image stays encrypted and CRC-checked by the device
+itself; an interrupted transfer leaves the old firmware running. Going back to an
+older version afterward is usually not possible, so pick the image deliberately.
 
-1. hooks the APS layer and watches for the **one target's** `0x0019` frames
-   (everything else passes straight through to the stack — other devices are
-   untouched);
-2. answers an unsolicited **Query Next Image Response** for an image you placed in
-   flash — which is what makes the client start fetching;
-3. serves each **Image Block Request** by reading from flash, and acknowledges the
-   **Upgrade End**.
+## A — Flash the firmware (easy path)
 
-It never advertises the OTA cluster on an endpoint, so no device ever picks it as a
-server by match-descriptor; it only ever talks to the address you name.
+### What you need
 
-### Why it is safe to try
+- An **ESP32-C6** board + USB cable (Zigbee radio is built in — no dongle).
+- **ESP-IDF 5.2+** loaded in your shell (`. $HOME/esp/esp-idf/export.sh`), or grab a
+  prebuilt binary from the repo's build artifacts / releases.
+- Your hub set to **accept a new device** (one tap).
+- The vendor **`.ota`** image for your device (e.g. from
+  [Koenkk/zigbee-OTA](https://github.com/Koenkk/zigbee-OTA); not included here).
 
-- The vendor image stays **encrypted and CRC-checked by the device itself** (the
-  Telink AES sub-element, tag `0xF000`). This component just moves bytes; it never
-  needs the key and never modifies the image.
-- A broken or interrupted transfer **leaves the old firmware running** — the device
-  only switches after it has the whole image and the CRC matches.
-- If the device reboots mid-transfer it may remember your node as its OTA server in
-  NV; re-running `offer` resumes, and a successful upgrade clears it.
+### One command
 
-## Will it work with my device?
+```sh
+. $HOME/esp/esp-idf/export.sh      # load ESP-IDF
+./flash.sh
+```
 
-The serving side is standard, so the question is only whether your client will start
-a transfer from us. There are three triggers, from least to most forceful — try them
-in order with `zb_inband_ota_read_attrs()` / the `GET /zbota` status to watch what
-the device does:
+`flash.sh` asks for the serial port, the **target device's short address** (its
+16-bit id — on SmartThings this is the device's `networkId`, e.g. `0a1b` →
+`0x0a1b`), and the path to your `.ota`. Then it builds, flashes and opens the
+monitor.
 
-| Trigger | Call | Starts a transfer when… |
-|---|---|---|
-| **Offer** | `zb_inband_ota_offer()` | the client accepts an unsolicited Query Next Image Response (Telink/SONOFF and other lenient stacks). |
-| **Notify** | `zb_inband_ota_notify()` | the client, after an Image Notify, sends us a Query Next Image Request (many spec-following clients, if they have no server set yet). |
-| **Claim** | `zb_inband_ota_claim_server()` | the client only talks to a server named in its `UpgradeServerID`; this writes that attribute to our EUI64, and the client queries us on its next poll (≈ every 5 min on Telink). |
+On the **first** boot, open "add device" on your hub so the C6 joins. Once joined it
+loads the image and serves it, logging progress until `end=0` (success). The target
+keeps working during the transfer and reboots into the new firmware at the end.
 
-`read_attrs` shows the device's current `UpgradeServerID`, version and OTA status —
-use it first to confirm the two-way path and to see whether a server is already set.
-A transfer has started once `blocks` climbs and ends when `end_status` is `0`.
+### By hand, or with a prebuilt binary
 
-What this does **not** do: it does not handle Image **Page** requests (only Block
-requests — the common case), and it cannot help a client whose OTA is disabled or
-whose image is signed to reject non-vendor servers (the image itself is still the
-vendor's, but some stacks refuse an unknown server outright). If none of the three
-triggers moves `blocks`, your device is in that last group.
+- Edit the target in `main/app_main.c` (or let `flash.sh` write `main/target_config.h`),
+  drop your image at `firmware/image.ota`, then `idf.py -p <PORT> flash monitor`.
+- Full walk-through, expected log output and a troubleshooting table are in the C6
+  project files; the key facts are above.
 
-## Use responsibly
+If `blocks` never climbs, the device did not take the offer — the firmware also
+sends a notify and can claim the server slot; see
+[Will it work with my device?](#will-it-work-with-my-device).
 
-Use this on **your own network**, to install the **official vendor image**, on a
-device you own. It needs you to already be joined to the network (you need the
-network key). It is an interoperability tool for home automation, not a way to reach
-devices you do not control. Pushing an image that is not the correct signed vendor
-build for the exact model can brick the device.
+## B — Use as a component (your own project)
 
-## Install
+The server logic is a self-contained ESP-IDF component. Add it with the component
+manager:
 
 ```yaml
-# your project's main/idf_component.yml
+# main/idf_component.yml
 dependencies:
-  y-kim/zb_inband_ota:
+  zb_inband_ota:
     git: https://github.com/y-kim/zigbee-inband-ota.git
     path: components/zb_inband_ota
 ```
 
-or copy `components/zb_inband_ota/` into your project's `components/`.
-
-## Use
+Then, after your node has joined a network:
 
 ```c
 #include "zb_inband_ota.h"
 
-// once, after the Zigbee stack has started and the node has joined:
 zb_inband_ota_init(/* any endpoint your node owns */ 1);
-
-// point it at a raw .ota file you have written to flash (header and all):
-zb_inband_ota_set_image(partition, offset, size);
-
-// start the transfer to the target's short address (see "Will it work with my
-// device?" for notify / claim if offer alone does not move it):
+zb_inband_ota_set_image_auto(partition, offset);   // a raw .ota already in flash
 zb_inband_ota_offer(0xABCD, /* target endpoint */ 1);
 
-// poll progress:
 zb_inband_ota_status_t st;
-zb_inband_ota_get_status(&st);   // st.blocks, st.offset, st.end_status (0 = success) ...
+zb_inband_ota_get_status(&st);   // st.blocks, st.offset, st.end_status (0 = success)
 ```
 
-`examples/http_api.c` is a drop-in `esp_http_server` wrapper (upload the `.ota`
-over `POST /zbota`, then `GET /zbota?do=offer&addr=abcd`, and poll `GET /zbota`).
-**It has no auth — add your own**; these endpoints push firmware.
+[`examples/http_api.c`](examples/http_api.c) is a drop-in `esp_http_server` wrapper
+(upload the `.ota` over `POST`, then `GET …?do=offer&addr=abcd`, and poll). The full
+API is in [`components/zb_inband_ota/include/zb_inband_ota.h`](components/zb_inband_ota/include/zb_inband_ota.h).
 
-**[`examples/esp32c6_minimal/`](examples/esp32c6_minimal/)** is a complete, tiny
-ESP32-C6 project you can `idf.py set-target esp32c6 flash monitor`: it joins a
-network, then serves an image (flashed into an `otaimg` partition) to the device
-you name. Its README walks through choosing the device and the firmware.
+## Will it work with my device?
 
-### Getting the image
+Serving is standard; the only question is whether your client starts a transfer.
+Three triggers, least to most forceful — the firmware tries them, or call them
+yourself:
 
-This repo does **not** bundle vendor firmware. The community OTA index
-[Koenkk/zigbee-OTA](https://github.com/Koenkk/zigbee-OTA) hosts official `.ota` files
-for many vendors (for the example device,
-`images/Sonoff/SN-TLSR8656-S60-01-v2.1.3.ota`); vendor sites and hub update caches
-are other sources. Feed the raw `.ota` file straight in — header, sub-elements and
-all. The component reads the manufacturer code, image type and version from the
-file's standard OTA header, so no per-device configuration is needed.
+| Trigger | Call | Starts a transfer when… |
+|---|---|---|
+| **Offer** | `zb_inband_ota_offer()` | the client accepts an unsolicited Query Next Image Response (Telink/SONOFF and other lenient stacks). |
+| **Notify** | `zb_inband_ota_notify()` | the client, after an Image Notify, sends a Query Next Image Request (many spec-following clients with no server set yet). |
+| **Claim** | `zb_inband_ota_claim_server()` | the client only talks to a server named in its `UpgradeServerID`; this writes that attribute to our EUI64, and it queries us on its next poll. |
 
-## Scope / limits
+`zb_inband_ota_read_attrs()` shows the device's current server, version and status.
+A transfer has started once `blocks` climbs; it ends when `end_status` is `0`.
 
-- Built against **esp-zigbee-lib 2.1.0** (the `ezbee/*` API) on ESP32-C6.
-- Vendor-neutral serving; the client just has to accept one of the three triggers
-  above. Verified end to end on Telink/SONOFF; other stacks are untested but follow
-  the same standard frames.
-- Serves **one** target at a time.
-- Image **Block** requests only — Image **Page** requests are not handled.
-- Known client quirk: the Telink v2.1.3 image for the S60 has 2 trailing bytes after
-  its sub-element; a strict server that stops before the file's declared total size
-  will fail. This component serves exactly `size` bytes from the OTA header, which is
-  what the device expects — see
-  [Koenkk/zigbee-herdsman-converters#13884](https://github.com/Koenkk/zigbee-herdsman-converters/issues/13884).
+Not handled: Image **Page** requests (Block requests only — the common case), and a
+client whose OTA is disabled or which refuses an unknown server outright.
+
+## Scope / notes
+
+- Built against **esp-zigbee-lib 2.1.0** (the `ezbee/*` API) on ESP32-C6. CI
+  compile-checks every change and publishes the binary as an artifact.
+- The Zigbee join code in `main/` mirrors a device running in production on 2.1.0;
+  on a different SDK version it may need small tweaks. The `zb_inband_ota_*` calls
+  are the stable part.
+- Serves one target at a time.
+- Use only on **your own** network, with the **official vendor image**, on a device
+  you own. Not affiliated with Espressif, Telink, SONOFF or SmartThings.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Not affiliated with Espressif, Telink, SONOFF or
-SmartThings; those names are referenced only to say what this interoperates with.
+MIT — see [LICENSE](LICENSE).

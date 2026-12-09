@@ -1,0 +1,43 @@
+name: build
+
+# Builds the ESP32-C6 firmware with ESP-IDF, so every change is compile-checked and
+# a ready-to-flash binary is produced as a downloadable artifact.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  esp32c6:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Build and produce a single merged image, all inside the ESP-IDF container.
+      - name: Build (ESP-IDF v5.3.1, target esp32c6)
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.3.1
+          target: esp32c6
+          path: '.'
+          command: >-
+            idf.py set-target esp32c6 build &&
+            (cd build && python -m esptool --chip esp32c6 merge_bin
+             -o zb_inband_ota_c6-merged.bin @flash_args)
+
+      - name: Collect binaries
+        run: |
+          mkdir -p dist
+          for f in zb_inband_ota_c6.bin zb_inband_ota_c6-merged.bin \
+                   bootloader/bootloader.bin partition_table/partition-table.bin; do
+            [ -f "build/$f" ] && cp "build/$f" dist/
+          done
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zb_inband_ota_c6-esp32c6
+          path: dist/
+          if-no-files-found: warn
