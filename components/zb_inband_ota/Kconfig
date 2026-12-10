@@ -1,0 +1,21 @@
+menu "zb_inband_ota (experimental)"
+
+config ZB_INBAND_PINNED_TOOLS
+    bool "Enable pinned-server OTA delivery tools (NWK source aliasing) — DEBUG ONLY"
+    default n
+    help
+        Some OTA clients (e.g. Silicon Labs EmberZNet, NXP JN51xx) only accept OTA
+        responses from the server address they discovered/registered. This option
+        adds the ability to send OTA frames with an ALIASED NWK source address
+        (EZB_APSDE_TX_OPT_USE_ALIAS) so such a client can be served a genuine image
+        from this node instead of the coordinator.
+
+        It is experimental and for AUTHORIZED testing on your own network only
+        (delivering legitimate vendor-signed firmware). Note the practical limit:
+        if you alias the coordinator's address (0x0000), the target still sends its
+        block requests to the REAL coordinator, so completion requires that server
+        to be absent / interceptable. For NXP the cleaner path is the standard
+        "Claim server" (UpgradeServerID write), which is bidirectional.
+
+        Off by default. When off, the aliasing code is compiled out entirely.
+endmenu

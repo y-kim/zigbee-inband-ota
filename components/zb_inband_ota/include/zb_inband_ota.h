@@ -115,6 +115,18 @@ void      zb_inband_ota_stop(void);
 /* Snapshot counters and the recent log lines. */
 void      zb_inband_ota_get_status(zb_inband_ota_status_t *out);
 
+/* --- pinned-server delivery (DEBUG, CONFIG_ZB_INBAND_PINNED_TOOLS) ---
+ * For clients that only accept their registered server, send our OTA frames with
+ * an aliased NWK source address (e.g. 0x0000). Experimental; see Kconfig help and
+ * the one-way limitation. All no-ops / report "unavailable" unless compiled in. */
+
+/* True if the aliasing tools were compiled in. */
+bool      zb_inband_ota_pinned_tools(void);
+/* Turn source aliasing on/off and set the address to appear to come from. */
+void      zb_inband_ota_set_impersonate(bool on, uint16_t alias_addr);
+/* Current state: returns true if aliasing is active and sets *alias_addr. */
+bool      zb_inband_ota_get_impersonate(uint16_t *alias_addr);
+
 #ifdef __cplusplus
 }
 #endif

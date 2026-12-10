@@ -8,6 +8,7 @@
 #include <stdarg.h>
 #include <string.h>
 
+#include "sdkconfig.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
@@ -106,6 +107,13 @@ static int zcl_vlen(uint8_t t)
     }
 }
 
+#ifdef CONFIG_ZB_INBAND_PINNED_TOOLS
+/* DEBUG: NWK source aliasing for pinned-server delivery (see Kconfig). */
+static bool     s_impers_on;
+static uint16_t s_impers_addr;
+static uint8_t  s_impers_seq;
+#endif
+
 /* Hold the Zigbee lock when calling. */
 static bool send_frame(const uint8_t *zcl, uint16_t len)
 {
@@ -120,6 +128,13 @@ static bool send_frame(const uint8_t *zcl, uint16_t len)
         .asdu_length = len,
         .asdu = (uint8_t *)zcl,
     };
+#ifdef CONFIG_ZB_INBAND_PINNED_TOOLS
+    if (s_impers_on) {                       /* appear to come from the device's server */
+        req.tx_options |= EZB_APSDE_TX_OPT_USE_ALIAS;
+        req.alias_src_addr = s_impers_addr;
+        req.alias_seq_num = s_impers_seq++;
+    }
+#endif
     if (ezb_apsde_data_request(&req) != EZB_ERR_NONE) {
         s.tx_err++;
         return false;
@@ -542,4 +557,37 @@ void zb_inband_ota_get_status(zb_inband_ota_status_t *out)
     }
     out->log_count = cnt;
     portEXIT_CRITICAL(&s_mux);
+}
+
+/* --- pinned-server delivery (DEBUG) --- */
+bool zb_inband_ota_pinned_tools(void)
+{
+#ifdef CONFIG_ZB_INBAND_PINNED_TOOLS
+    return true;
+#else
+    return false;
+#endif
+}
+
+void zb_inband_ota_set_impersonate(bool on, uint16_t alias_addr)
+{
+#ifdef CONFIG_ZB_INBAND_PINNED_TOOLS
+    s_impers_on = on;
+    s_impers_addr = alias_addr;
+    if (on) note("impersonating server 0x%04x (alias source)", alias_addr);
+    else    note("impersonation off");
+#else
+    (void)on; (void)alias_addr;
+#endif
+}
+
+bool zb_inband_ota_get_impersonate(uint16_t *alias_addr)
+{
+#ifdef CONFIG_ZB_INBAND_PINNED_TOOLS
+    if (alias_addr) *alias_addr = s_impers_addr;
+    return s_impers_on;
+#else
+    (void)alias_addr;
+    return false;
+#endif
 }
