@@ -1,6 +1,9 @@
 CONFIG_IDF_TARGET="esp32c6"
 
-# Zigbee end device (joins someone else's network; use CONFIG_ZB_ZCZR for a router)
+# Zigbee end device + Wi-Fi web UI (default). The 2.4 GHz radio is shared with Wi-Fi,
+# so a ZED (radio mostly off) coexists with Wi-Fi; a router (CONFIG_ZB_ZCZR) starves it.
+# For the router/parent use case build the serial-control variant instead:
+#   CONFIG_ZB_ZCZR=y + CONFIG_ZB_INBAND_SERIAL_CTRL=y  (no Wi-Fi, USB-serial console).
 CONFIG_ZB_ENABLED=y
 CONFIG_ZB_ZED=y
 

@@ -18,4 +18,15 @@ config ZB_INBAND_PINNED_TOOLS
         "Claim server" (UpgradeServerID write), which is bidirectional.
 
         Off by default. When off, the aliasing code is compiled out entirely.
+
+config ZB_INBAND_SERIAL_CTRL
+    bool "Router + USB-serial control (no Wi-Fi) — avoids Wi-Fi/802.15.4 coexistence"
+    default n
+    help
+        On ESP32-C6 the one 2.4 GHz radio is shared by Wi-Fi and 802.15.4, so a
+        Zigbee router (radio always on) starves Wi-Fi throughput. This mode drops
+        Wi-Fi/web entirely and drives everything from a USB-serial console (esp_console
+        REPL: scan / read / offer / notify / claim / impers / stop). Use it when the
+        board must act as a Zigbee ROUTER (e.g. to become a target's parent). Normal
+        builds leave this off and keep the Wi-Fi web UI.
 endmenu

@@ -93,6 +93,14 @@ The page shows join state, block progress and a log. The target keeps working du
 the transfer and reboots into the new firmware at the end. To update another device
 or serve another image, just use the page again — no reflash.
 
+**Optional — reach the page over your home Wi-Fi.** The board always keeps its own
+hotspot, but under *"Also reach this page over my home Wi-Fi"* you can give it your
+home network name and password. It then also joins that network and shows a LAN
+address (e.g. `http://192.168.1.42/`) you can open from any device at home, no hotspot
+switching. The credentials are saved and reused on every boot; **Forget** clears them.
+(One radio serves both, so right after it joins, the hotspot briefly drops and comes
+back on the router's channel — reconnect to `zigbee-ota` if needed.)
+
 If **blocks** never climbs, the device did not take the offer — use the page's
 **Notify**, then **Claim server**; see
 [Will it work with my device?](#will-it-work-with-my-device).
