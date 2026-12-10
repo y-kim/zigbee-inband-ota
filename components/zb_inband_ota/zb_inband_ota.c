@@ -19,6 +19,7 @@
 #include "ezbee/bdb.h"        /* ezb_bdb_dev_joined */
 
 #include "zb_inband_ota.h"
+#include "zb_scan.h"
 
 static const char *TAG = "zb_inband_ota";
 
@@ -222,6 +223,10 @@ static void on_end_req(uint8_t seq, const uint8_t *p, int len)
 
 static bool on_aps(const ezb_apsde_data_ind_t *ind)
 {
+    /* let a running network scan catch its Basic-name ReadAttributesResponse */
+    if (ind->src_address.addr_mode == EZB_ADDR_MODE_SHORT)
+        zb_scan_sniff(ind->src_address.u.short_addr, ind->cluster_id, ind->asdu, ind->asdu_length);
+
     if (!s.active || ind->cluster_id != OTA_CLUSTER) {
         return false;              /* not ours: let the stack handle it */
     }
