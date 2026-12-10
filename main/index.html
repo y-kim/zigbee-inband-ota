@@ -24,108 +24,567 @@
   .bar { height:8px; background:var(--bd); border-radius:4px; overflow:hidden; margin-top:6px; }
   .bar > i { display:block; height:100%; width:0; background:var(--acc); transition:width .4s; }
   .warn { color:#c62; }
+  .pwrow { display:flex; gap:8px; }
+  .pwrow input { flex:1; }
+  button.eye { padding:9px 12px; font-size:16px; line-height:1; }
+  a { color:var(--acc); }
+  .wv { color:var(--fg); font-weight:600; }
+  .grp { margin-top:10px; }
+  .grplab { font-size:11px; text-transform:uppercase; letter-spacing:.04em; margin-bottom:4px; }
+  .grp .btns { margin-top:0; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .known { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .chip { display:inline-flex; align-items:stretch; border:1px solid var(--bd); border-radius:8px; overflow:hidden; }
+  .chip button { border:0; border-radius:0; background:var(--card); color:var(--fg); font-weight:600; }
+  .chip .pick { padding:7px 10px; }
+  .chip .x { padding:7px 9px; color:var(--mut); font-weight:700; border-left:1px solid var(--bd); }
+  #langbar { display:flex; justify-content:flex-end; gap:6px; margin:4px 0; }
+  #langbar button { padding:5px 10px; font-size:13px; }
+  #langbar button.on { background:var(--acc); color:#042; border-color:var(--acc); }
 </style>
 </head>
 <body>
 <main>
+  <div id="langbar">
+    <button type="button" class="sec" data-lang="en">English</button>
+    <button type="button" class="sec" data-lang="ko">한국어</button>
+  </div>
+
   <h1>Zigbee in-band OTA</h1>
-  <p class="mut">Serve a firmware image to one Zigbee device on this hub's network.
+  <p class="mut" data-i18n-html="intro">Serve a firmware image to one Zigbee device on this hub's network.
      Join this board to your hub once (open "add device"), then update any device by its short address.</p>
 
   <div class="card">
     <div id="hub" class="k">hub: …</div>
+    <div id="net" class="k" style="margin-top:6px">Wi-Fi: …</div>
+    <details style="margin-top:8px">
+      <summary style="cursor:pointer" data-i18n="wifi_summary">Also reach this page over my home Wi-Fi (optional)</summary>
+      <label class="k" style="margin-top:8px" data-i18n="lbl_ssid">network name (SSID)</label>
+      <input id="wssid" placeholder="my-home-wifi" autocomplete="off"
+             data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other">
+      <label class="k" data-i18n="lbl_pass">password</label>
+      <div class="pwrow">
+        <input id="wpass" type="password" placeholder="(leave blank if open)" autocomplete="off"
+               data-i18n-ph="ph_pass"
+               data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other">
+        <button type="button" class="sec eye" id="weye" aria-label="show password" data-i18n-title="eye_title" title="show/hide">👁</button>
+      </div>
+      <div class="btns">
+        <button id="wconnect" data-i18n="btn_connect">Connect</button>
+        <button class="sec" id="wforget" data-i18n="btn_forget">Forget</button>
+      </div>
+      <p class="mut" style="margin:.6em 0 0" data-i18n-html="wifi_note">This board always keeps its own hotspot, so you never lose access.
+         After it joins your Wi-Fi the hotspot briefly drops and comes back on the router's channel — reconnect to
+         <b>zigbee-ota</b> if needed. Once connected it shows a LAN address you can open from any device at home.</p>
+    </details>
   </div>
 
   <div class="card">
-    <label>1 — Firmware image (.ota)</label>
+    <label data-i18n="lbl_fw_image">1 — Firmware image (.ota)</label>
     <input type="file" id="file" accept=".ota,.bin,application/octet-stream">
     <div class="bar"><i id="up"></i></div>
-    <button id="send" style="margin-top:10px">Upload image</button>
+    <button id="send" style="margin-top:10px" data-i18n="btn_upload">Upload image</button>
     <div id="img" class="k" style="margin-top:8px">no image loaded</div>
   </div>
 
   <div class="card">
-    <label>2 — Target device</label>
+    <label data-i18n="lbl_target">2 — Target device</label>
     <div class="row">
-      <div><label class="k">Network ID (hex)</label><input id="addr" placeholder="1a2b"></div>
-      <div><label class="k">endpoint</label><input id="ep" value="1"></div>
+      <div><label class="k" data-i18n="lbl_netid">Network ID (hex)</label><input id="addr" placeholder=""></div>
+      <div><label class="k" data-i18n="lbl_endpoint">endpoint</label><input id="ep" value="1"></div>
     </div>
-    <div class="btns">
-      <button id="offer">Update (offer)</button>
-      <button class="sec" id="read">Read</button>
-      <button class="sec" id="notify">Notify</button>
-      <button class="sec" id="claim">Claim server</button>
-      <button class="sec" id="stop">Stop</button>
-      <button class="sec" id="reset">Clear</button>
+    <p class="mut" style="margin:.5em 0 0" data-i18n-html="netid_note">The target device's Zigbee <b>Network ID</b> — its 16-bit short address
+       in hex (e.g. <code>1a2b</code>). On SmartThings, find it at
+       <a href="https://my.smartthings.com/advanced">my.smartthings.com/advanced</a> (the phone app doesn't show
+       it). <b>endpoint</b> is usually 1. A Network ID normally stays the same, but can change if the device is
+       re-paired — if it stops replying, look it up again.</p>
+    <label class="k" style="margin-top:8px" data-i18n="lbl_desc">description (optional)</label>
+    <div class="pwrow">
+      <input id="desc" placeholder="e.g. living-room plug" autocomplete="off" maxlength="24" data-i18n-ph="ph_desc">
+      <button type="button" class="sec" id="save" data-i18n-title="save_title" data-i18n="btn_save" title="Save this Network ID to known devices">Save</button>
     </div>
-    <p class="mut" style="margin:.6em 0 0">If "Update" does not move <b>blocks</b>, try Notify, then Claim.</p>
+    <div id="known" class="known"></div>
+    <div class="grp">
+      <div class="k grplab" data-i18n="grp_discover">Discover</div>
+      <div class="btns">
+        <button class="sec" id="scan" data-i18n="btn_scan">Scan network</button>
+        <button class="sec" id="scanstop" data-i18n="btn_scanstop" disabled>Stop scan</button>
+      </div>
+      <div id="scanres" class="known"></div>
+    </div>
+    <div class="grp">
+      <div class="k grplab" data-i18n="grp_check">Check</div>
+      <div class="btns"><button class="sec" id="read" data-i18n="btn_check">Check current version</button></div>
+    </div>
+    <div class="grp">
+      <div class="k grplab" data-i18n="grp_update">Update firmware</div>
+      <div class="btns">
+        <button id="offer" data-i18n="btn_update">Update</button>
+        <button class="sec" id="notify" data-i18n="btn_notify">Notify</button>
+        <button class="sec" id="claim" data-i18n="btn_claim">Claim server</button>
+      </div>
+    </div>
+    <div class="grp">
+      <div class="k grplab" data-i18n="grp_session">Session</div>
+      <div class="btns">
+        <button class="sec" id="stop" data-i18n="btn_stop">Stop</button>
+        <button class="sec" id="reset" data-i18n="btn_clear">Clear</button>
+      </div>
+    </div>
+    <p class="mut" style="margin:.6em 0 0" data-i18n-html="target_note">Start with <b>Update</b>. While one update action is running the others are
+       locked — press <b>Stop</b> first to try a different one. See “What the buttons do” below.</p>
   </div>
 
   <div class="card">
     <div id="stat" class="k">status: …</div>
+    <div id="msg" style="margin:6px 0 0"></div>
     <pre id="log">—</pre>
   </div>
+
+  <div class="card" id="impersCard" hidden>
+    <div class="k grplab">Pinned-server delivery (debug build)</div>
+    <div id="impersState" class="mut" style="margin-bottom:6px">…</div>
+    <div class="row">
+      <div><label class="k">server addr to appear as (hex)</label><input id="impaddr" placeholder="0000"></div>
+    </div>
+    <div class="btns">
+      <button class="sec" id="impon">Appear as server</button>
+      <button class="sec" id="impoff">Off</button>
+    </div>
+    <p class="mut" style="margin:.6em 0 0">Sends OTA frames with an aliased NWK source so a server-pinned
+       client (EmberZNet / NXP) accepts them. One-way unless this node is also on the device's route
+       (its parent). For delivering genuine vendor images only.</p>
+  </div>
+
+  <details class="card">
+    <summary style="cursor:pointer;font-weight:600" data-i18n="help_summary">What the buttons do</summary>
+    <p class="mut" style="margin:.6em 0 0" data-i18n-html="help_intro">Zigbee OTA is <b>pull-based</b>: the device has to ask a server for the
+       image and then fetch it block by block. These buttons get the target to pull from this board. Try them in
+       this order.</p>
+    <ul class="mut" style="margin:.4em 0 0;padding-left:1.1em;line-height:1.5" data-i18n-html="help_list">
+      <li><b>Update</b> — checks the device first, then offers it the image directly (an unsolicited “next image”
+          answer). Telink-based devices such as SONOFF accept this and start right away. <b>Use this first.</b></li>
+      <li><b>Check current version</b> — only reads the device's current firmware version; changes nothing. Handy to
+          confirm the Network ID is reachable.</li>
+      <li><b>Notify</b> — nudges the device (“new firmware available, come ask”). Some devices ignore a nudge from a
+          server they don't already know — if nothing happens, use Claim server.</li>
+      <li><b>Claim server</b> — registers this board as the device's OTA server. The device then queries us on its
+          <b>next periodic poll</b>, which can take several minutes. Last resort when Update and Notify don't start it.</li>
+      <li><b>Stop</b> / <b>Clear</b> — end the current session / clear the status line and messages.</li>
+    </ul>
+    <p class="mut" style="margin:.5em 0 0" data-i18n-html="help_outro">Each button acts only on the one target device and never advertises OTA
+       to the network, so other devices are unaffected. A broken transfer just leaves the old firmware running.</p>
+  </details>
 </main>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
+  var busy = false, checkTimer = null;   // an update action is in progress / the check loop
+  var tgtInit = false;                   // one-time: pre-fill the last-used target
+  var gJoined = false, scanTimer = null; // last join state / network-scan poll
+  var lastStatus = null;                 // last /status payload (to re-render on language change)
+
+  /* ---------- i18n ---------- */
+  var T = {
+    intro: {
+      en: `Serve a firmware image to one Zigbee device on this hub's network. Join this board to your hub once (open "add device"), then update any device by its Network ID.`,
+      ko: `이 허브 망의 Zigbee 기기 한 대에 펌웨어 이미지를 올립니다. 보드를 허브에 한 번 조인("기기 추가" 열기)한 뒤, 기기의 Network ID 로 업데이트하세요.` },
+    wifi_summary: { en: `Also reach this page over my home Wi-Fi (optional)`, ko: `집 Wi-Fi 로도 이 페이지 열기 (선택)` },
+    lbl_ssid: { en: `network name (SSID)`, ko: `네트워크 이름 (SSID)` },
+    lbl_pass: { en: `password`, ko: `비밀번호` },
+    ph_pass: { en: `(leave blank if open)`, ko: `(개방망이면 비워두기)` },
+    eye_title: { en: `show/hide`, ko: `표시/숨김` },
+    btn_connect: { en: `Connect`, ko: `연결` },
+    btn_forget: { en: `Forget`, ko: `지우기` },
+    wifi_note: {
+      en: `This board always keeps its own hotspot, so you never lose access. After it joins your Wi-Fi the hotspot briefly drops and comes back on the router's channel — reconnect to <b>zigbee-ota</b> if needed. Once connected it shows a LAN address you can open from any device at home.`,
+      ko: `이 보드는 자체 핫스팟을 항상 유지하므로 접속이 끊기지 않습니다. 집 Wi-Fi 에 접속한 직후엔 핫스팟이 잠깐 끊겼다 라우터 채널로 다시 올라옵니다 — 필요하면 <b>zigbee-ota</b> 에 다시 연결하세요. 연결되면 집 안 아무 기기에서나 열 수 있는 LAN 주소를 보여줍니다.` },
+    lbl_fw_image: { en: `1 — Firmware image (.ota)`, ko: `1 — 펌웨어 이미지 (.ota)` },
+    btn_upload: { en: `Upload image`, ko: `이미지 올리기` },
+    btn_upload_new: { en: `Upload new image`, ko: `새 이미지 올리기` },
+    lbl_target: { en: `2 — Target device`, ko: `2 — 대상 기기` },
+    lbl_netid: { en: `Network ID (hex)`, ko: `Network ID (16진수)` },
+    lbl_endpoint: { en: `endpoint`, ko: `endpoint` },
+    netid_note: {
+      en: `The target device's Zigbee <b>Network ID</b> — its 16-bit short address in hex (e.g. <code>1a2b</code>). On SmartThings, find it at <a href="https://my.smartthings.com/advanced">my.smartthings.com/advanced</a> (the phone app doesn't show it). <b>endpoint</b> is usually 1. A Network ID normally stays the same, but can change if the device is re-paired — if it stops replying, look it up again.`,
+      ko: `대상 기기의 Zigbee <b>Network ID</b> — 16비트 short address(16진수, 예 <code>1a2b</code>). SmartThings 에서는 <a href="https://my.smartthings.com/advanced">my.smartthings.com/advanced</a> 에서 확인할 수 있습니다(폰 앱엔 안 나옵니다). <b>endpoint</b> 는 보통 1 입니다. Network ID 는 보통 그대로지만 기기를 다시 페어링하면 바뀔 수 있어요 — 응답이 없으면 다시 확인하세요.` },
+    lbl_desc: { en: `description (optional)`, ko: `설명 (선택)` },
+    ph_desc: { en: `e.g. living-room plug`, ko: `예: 거실 플러그` },
+    save_title: { en: `Save this Network ID to known devices`, ko: `이 Network ID 를 known devices 에 저장` },
+    btn_save: { en: `Save`, ko: `저장` },
+    grp_discover: { en: `Discover`, ko: `검색` },
+    btn_scan: { en: `Scan network`, ko: `네트워크 스캔` },
+    btn_scanstop: { en: `Stop scan`, ko: `스캔 중지` },
+    grp_check: { en: `Check`, ko: `확인` },
+    btn_check: { en: `Check current version`, ko: `현재 버전 확인` },
+    grp_update: { en: `Update firmware`, ko: `펌웨어 업데이트` },
+    btn_update: { en: `Update`, ko: `업데이트` },
+    btn_notify: { en: `Notify`, ko: `Notify` },
+    btn_claim: { en: `Claim server`, ko: `Claim server` },
+    grp_session: { en: `Session`, ko: `세션` },
+    btn_stop: { en: `Stop`, ko: `중지` },
+    btn_clear: { en: `Clear`, ko: `지우기` },
+    target_note: {
+      en: `Start with <b>Update</b>. While one update action is running the others are locked — press <b>Stop</b> first to try a different one. See “What the buttons do” below.`,
+      ko: `<b>업데이트</b>부터 쓰세요. 한 업데이트 동작이 진행 중이면 나머지는 잠깁니다 — 다른 걸 하려면 먼저 <b>중지</b>를 누르세요. 아래 “버튼 설명” 참고.` },
+    help_summary: { en: `What the buttons do`, ko: `버튼 설명` },
+    help_intro: {
+      en: `Zigbee OTA is <b>pull-based</b>: the device has to ask a server for the image and then fetch it block by block. These buttons get the target to pull from this board. Try them in this order.`,
+      ko: `Zigbee OTA 는 <b>pull 방식</b>입니다: 기기가 서버에 이미지를 요청해 블록 단위로 받아갑니다. 이 버튼들은 대상이 이 보드에서 받아가도록 만듭니다. 아래 순서로 시도하세요.` },
+    help_list: {
+      en: `<li><b>Update</b> — checks the device first, then offers it the image directly (an unsolicited “next image” answer). Telink-based devices such as SONOFF accept this and start right away. <b>Use this first.</b></li>`
+        + `<li><b>Check current version</b> — only reads the device's current firmware version; changes nothing. Handy to confirm the Network ID is reachable.</li>`
+        + `<li><b>Notify</b> — nudges the device (“new firmware available, come ask”). Some devices ignore a nudge from a server they don't already know — if nothing happens, use Claim server.</li>`
+        + `<li><b>Claim server</b> — registers this board as the device's OTA server. The device then queries us on its <b>next periodic poll</b>, which can take several minutes. Last resort when Update and Notify don't start it.</li>`
+        + `<li><b>Stop</b> / <b>Clear</b> — end the current session / clear the status line and messages.</li>`,
+      ko: `<li><b>업데이트</b> — 먼저 기기를 확인한 뒤 이미지를 직접 제안합니다(요청 없이 보내는 “다음 이미지” 응답). SONOFF 같은 Telink 기기는 이걸 받아 바로 시작합니다. <b>이걸 먼저 쓰세요.</b></li>`
+        + `<li><b>현재 버전 확인</b> — 기기의 현재 펌웨어 버전만 읽습니다(아무 것도 바꾸지 않음). Network ID 가 닿는지 확인에 유용합니다.</li>`
+        + `<li><b>Notify</b> — 기기를 찌릅니다(“새 펌웨어 있으니 물어봐”). 모르는 서버의 신호를 무시하는 기기도 있어요 — 반응이 없으면 Claim server 를 쓰세요.</li>`
+        + `<li><b>Claim server</b> — 이 보드를 기기의 OTA 서버로 등록합니다. 그러면 기기가 <b>다음 주기 폴링</b> 때 우리에게 질의합니다(수 분 걸릴 수 있음). 업데이트·Notify 로 안 될 때 최후 수단입니다.</li>`
+        + `<li><b>중지</b> / <b>지우기</b> — 현재 세션 종료 / 상태줄·메시지 비우기.</li>` },
+    help_outro: {
+      en: `Each button acts only on the one target device and never advertises OTA to the network, so other devices are unaffected. A broken transfer just leaves the old firmware running.`,
+      ko: `각 버튼은 대상 기기 하나에만 작용하고 OTA 를 망에 광고하지 않으므로 다른 기기엔 영향이 없습니다. 전송이 끊겨도 기기는 기존 펌웨어로 남습니다.` },
+
+    /* dynamic */
+    hub_label: { en: `hub:`, ko: `허브:` },
+    joined: { en: `joined`, ko: `조인됨` },
+    not_joined: { en: `not joined — open 'add device' on your hub`, ko: `조인 안 됨 — 허브에서 '기기 추가'를 여세요` },
+    wifi_on: { en: `on home network`, ko: `집 네트워크 연결됨` },
+    wifi_connecting: { en: `connecting to`, ko: `연결 중:` },
+    wifi_attempt: { en: `(attempt {n})`, ko: `({n}회 시도)` },
+    wifi_hotspot_works: { en: `(hotspot still works)`, ko: `(핫스팟은 계속 작동)` },
+    wifi_hotspot_only: { en: `hotspot only (zigbee-ota · 192.168.4.1)`, ko: `핫스팟 전용 (zigbee-ota · 192.168.4.1)` },
+    img_none: { en: `no image loaded`, ko: `이미지 없음` },
+    img_loaded: { en: `image: ver {v}, {n} bytes (manu {m}, type {t})`, ko: `이미지: 버전 {v}, {n} 바이트 (manu {m}, type {t})` },
+    img_writing: { en: `writing to flash…`, ko: `플래시에 기록 중…` },
+    img_done: { en: `upload done`, ko: `업로드 완료` },
+    img_failed: { en: `upload failed`, ko: `업로드 실패` },
+    status_label: { en: `status:`, ko: `상태:` },
+    st_active: { en: `active`, ko: `진행 중` },
+    st_idle: { en: `idle`, ko: `대기` },
+    st_blocks: { en: `blocks`, ko: `블록` },
+    dev_fw: { en: `device firmware`, ko: `기기 펌웨어` },
+    done_ok: { en: `done`, ko: `완료` },
+    done_fail: { en: `device status`, ko: `기기 상태` },
+    note_noreply: { en: `no reply from Network ID {a} — check the ID (press Check current version to confirm the device exists).`,
+                    ko: `Network ID {a} 에서 응답 없음 — ID 를 확인하세요('현재 버전 확인'으로 기기 존재 확인).` },
+    note_uptodate: { en: `already up to date (device {d} ≥ image {i}) — nothing to send.`,
+                     ko: `이미 최신 (기기 {d} ≥ 이미지 {i}) — 보낼 것 없음.` },
+    note_nostart: { en: `device did not start the transfer — try Notify, then Claim.`,
+                    ko: `기기가 전송을 시작하지 않음 — Notify 뒤 Claim 을 시도하세요.` },
+    known_empty: { en: `No saved devices yet — enter a Network ID and press Save.`, ko: `저장된 기기 없음 — Network ID 를 입력하고 저장을 누르세요.` },
+    remove_title: { en: `Remove`, ko: `삭제` },
+    scan_hint: { en: `Press “Scan network” to list devices and check which can be updated. Finds mains-powered devices (routers); battery devices may be slow or not appear.`,
+                 ko: `“네트워크 스캔”을 눌러 기기를 나열하고 업데이트 가능 여부를 확인합니다. 상시전원 기기(라우터)는 찾지만 배터리 기기는 느리거나 안 나올 수 있습니다.` },
+    scan_running: { en: `Scanning… {s}s`, ko: `스캔 중… {s}초` },
+    scan_scanning: { en: `Scanning…`, ko: `스캔 중…` },
+    scan_ota_yes: { en: `OTA ✓ (ep {e})`, ko: `OTA ✓ (ep {e})` },
+    scan_ota_no: { en: `no OTA`, ko: `OTA 없음` },
+    scan_ota_unknown: { en: `OTA?`, ko: `OTA?` },
+    type_coord: { en: `coordinator`, ko: `코디네이터` },
+    type_router: { en: `router`, ko: `라우터` },
+    type_ed: { en: `end device`, ko: `엔드 디바이스` },
+    msg_enter_id: { en: `Enter the Network ID first.`, ko: `먼저 Network ID 를 입력하세요.` },
+    msg_checking: { en: `Checking the device…`, ko: `기기 확인 중…` },
+    msg_uptodate: { en: `Already up to date — device {d} ≥ image {i}. Nothing to send.`, ko: `이미 최신 — 기기 {d} ≥ 이미지 {i}. 보낼 것 없음.` },
+    msg_noreply: { en: `No reply from Network ID {a} — check the ID.`, ko: `Network ID {a} 에서 응답 없음 — ID 를 확인하세요.` },
+    msg_join_first: { en: `Join the hub first (open 'add device').`, ko: `먼저 허브에 조인하세요('기기 추가' 열기).` },
+    msg_picked: { en: `Picked 0x{a} — add a description and Save, or Check/Update it.`, ko: `0x{a} 선택됨 — 설명을 적어 저장하거나, 확인/업데이트하세요.` },
+    alert_pick_file: { en: `Choose a .ota file first`, ko: `.ota 파일을 먼저 고르세요` },
+    alert_wifi_name: { en: `Enter your Wi-Fi name first`, ko: `Wi-Fi 이름을 먼저 입력하세요` },
+
+    /* server messages (keyed by the exact English the firmware returns) */
+    "read sent": { en: `read sent`, ko: `읽기 요청 보냄` },
+    "notify sent": { en: `notify sent`, ko: `notify 보냄` },
+    "claim sent": { en: `claim sent`, ko: `claim 보냄` },
+    "update started": { en: `update started`, ko: `업데이트 시작됨` },
+    "send failed": { en: `send failed`, ko: `전송 실패` },
+    "send failed (joined?)": { en: `send failed (joined?)`, ko: `전송 실패 (조인됐나요?)` },
+    "load an image first": { en: `load an image first`, ko: `먼저 이미지를 올리세요` },
+    "enter the Network ID (the device's hex id)": { en: `enter the Network ID (the device's hex id)`, ko: `Network ID 를 입력하세요 (기기의 16진수 id)` },
+    "unknown op": { en: `unknown op`, ko: `알 수 없는 동작` },
+    "saved to known devices": { en: `saved to known devices`, ko: `known devices 에 저장됨` },
+    "removed from known devices": { en: `removed from known devices`, ko: `known devices 에서 삭제됨` },
+    "known devices list is full": { en: `known devices list is full`, ko: `known devices 목록이 가득 찼습니다` },
+    "enter a valid Network ID first": { en: `enter a valid Network ID first`, ko: `올바른 Network ID 를 먼저 입력하세요` },
+    "wrong password": { en: `wrong password`, ko: `비밀번호가 틀렸습니다` },
+    "network not found — check the name": { en: `network not found — check the name`, ko: `네트워크를 찾을 수 없음 — 이름을 확인하세요` },
+    "could not connect — move closer or retry": { en: `could not connect — move closer or retry`, ko: `연결 실패 — 가까이 가거나 다시 시도하세요` },
+    "signal lost": { en: `signal lost`, ko: `신호 끊김` }
+  };
+
+  var lang = 'en';
+  try {
+    var saved = localStorage.getItem('lang');
+    if(saved === 'en' || saved === 'ko'){ lang = saved; }
+    else { var nav = (navigator.language || navigator.userLanguage || '').toLowerCase();
+           if(nav.indexOf('ko') === 0) lang = 'ko'; }
+  } catch(e){}
+
+  function t(k, vars){
+    var e = T[k];
+    var s = e ? (e[lang] || e.en) : k;
+    if(vars) for(var p in vars) s = s.split('{'+p+'}').join(vars[p]);
+    return s;
+  }
+  function each(sel, fn){ Array.prototype.forEach.call(document.querySelectorAll(sel), fn); }
+  function applyStatic(){
+    each('[data-i18n]',        function(el){ el.textContent = t(el.getAttribute('data-i18n')); });
+    each('[data-i18n-html]',   function(el){ el.innerHTML   = t(el.getAttribute('data-i18n-html')); });
+    each('[data-i18n-ph]',     function(el){ el.placeholder = t(el.getAttribute('data-i18n-ph')); });
+    each('[data-i18n-title]',  function(el){ el.title       = t(el.getAttribute('data-i18n-title')); });
+  }
+  function setLang(l){
+    lang = l;
+    try { localStorage.setItem('lang', l); } catch(e){}
+    document.documentElement.lang = l;
+    each('#langbar button', function(b){ b.className = 'sec' + (b.getAttribute('data-lang') === l ? ' on' : ''); });
+    applyStatic();
+    if(lastStatus) render(lastStatus);   // re-render dynamic text in the new language
+    pollScan();
+  }
+  each('#langbar button', function(b){ b.onclick = function(){ setLang(b.getAttribute('data-lang')); }; });
+
+  /* ---------- helpers ---------- */
   function q(){ return "addr=" + encodeURIComponent(($("addr").value||"").replace(/^0x/i,"")) + "&ep=" + encodeURIComponent($("ep").value||"1"); }
   function hx(n){ return "0x" + (n>>>0).toString(16); }
+  function esc(x){ return (x==null?"":String(x)).replace(/[&<>]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c];}); }
+
+  // the saved "known devices": clickable chips that fill the target, each with a remove ×
+  function renderKnown(list){
+    var k = $("known");
+    if(!k) return;
+    if(!list || !list.length){ k.innerHTML = '<span class="mut">'+t('known_empty')+'</span>'; return; }
+    k.innerHTML = "";
+    list.forEach(function(d){
+      var chip = document.createElement("span"); chip.className = "chip";
+      var pick = document.createElement("button"); pick.type = "button"; pick.className = "pick";
+      pick.textContent = (d.desc ? d.desc + " " : "") + "(0x" + d.addr + ")";
+      pick.onclick = function(){ $("addr").value = d.addr; $("ep").value = d.ep; $("desc").value = d.desc || ""; setMsg(""); };
+      var x = document.createElement("button"); x.type = "button"; x.className = "x"; x.textContent = "×"; x.title = t('remove_title');
+      x.onclick = function(){ postForm("/known", "do=remove&addr=" + encodeURIComponent(d.addr)); };
+      chip.appendChild(pick); chip.appendChild(x); k.appendChild(chip);
+    });
+  }
+
+  // network scan (ZDO neighbor-table walk)
+  function typeKey(ty){ return ty===0 ? "type_coord" : (ty===1 ? "type_router" : "type_ed"); }
+  function renderScan(s){
+    var el = $("scanres");
+    var head = s.running ? '<div class="mut" style="width:100%">'+t('scan_running',{s:(s.elapsed_s||0)})+'</div>' : '';
+    if(!s.devs || !s.devs.length){
+      el.innerHTML = head + (s.running ? '' : '<span class="mut">'+t('scan_hint')+'</span>');
+      return;
+    }
+    el.innerHTML = head;
+    s.devs.forEach(function(d){
+      var chip = document.createElement("span"); chip.className = "chip";
+      var pick = document.createElement("button"); pick.type = "button"; pick.className = "pick";
+      var ota = d.ota===1 ? " · "+t('scan_ota_yes',{e:d.ota_ep})
+                          : (d.ota===2 ? " · "+t('scan_ota_no')
+                          : (s.running ? "" : " · "+t('scan_ota_unknown')));
+      var name = ((d.manuf ? d.manuf+" " : "") + (d.model || "")).trim();
+      pick.textContent = (name ? name+" · " : "") + "0x"+d.addr+" · "+t(typeKey(d.type))+" · lqi "+d.lqi+ota;
+      pick.onclick = function(){ $("addr").value = d.addr; $("ep").value = (d.ota===1 ? d.ota_ep : 1); $("desc").value = "";
+        setMsg(t('msg_picked',{a:d.addr})); };
+      chip.appendChild(pick); el.appendChild(chip);
+    });
+  }
+  function pollScan(){
+    fetch("/scan").then(function(r){ return r.json(); }).then(function(s){
+      renderScan(s);
+      $("scan").disabled = s.running;
+      $("scanstop").disabled = !s.running;
+      if(s.running){ if(!scanTimer) scanTimer = setInterval(pollScan, 1200); }
+      else { if(scanTimer){ clearInterval(scanTimer); scanTimer = null; } }
+    }).catch(function(){});
+  }
 
   function render(s){
     if(!s) return;
-    $("hub").innerHTML = "hub: " + (s.joined ? "<span class=ok>joined</span> (short "+hx(s.self_addr)+", ch "+s.channel+")"
-                                             : "<span class=warn>not joined — open 'add device' on your hub</span>");
-    $("img").textContent = s.image && s.image.armed
-       ? ("image: ver "+hx(s.image.ver)+", "+s.image.size+" bytes (manu "+hx(s.image.manu)+", type "+s.image.type+")")
-       : "no image loaded";
+    lastStatus = s;
+    gJoined = !!s.joined;
+    $("hub").innerHTML = t('hub_label')+" " + (s.joined
+        ? "<span class=ok>"+t('joined')+"</span> (short "+hx(s.self_addr)+", ch "+s.channel+")"
+        : "<span class=warn>"+t('not_joined')+"</span>");
+    var net;
+    if(s.sta_connected){
+      var url = "http://"+esc(s.sta_ip)+"/";
+      net = "Wi-Fi: <span class=ok>"+t('wifi_on')+"</span> — <a href='"+url+"'>"+url+"</a>  (ssid <span class=wv>"+esc(s.sta_ssid)+"</span>)";
+    } else if(s.sta_enabled){
+      var why = s.sta_reason_str ? " — <span class=warn>"+esc(t(s.sta_reason_str))+"</span>" : "";
+      var tries = s.sta_tries>0 ? " "+t('wifi_attempt',{n:s.sta_tries}) : "";
+      net = "Wi-Fi: "+t('wifi_connecting')+" '<span class=wv>"+esc(s.sta_ssid)+"</span>'…"+tries+why+" "+t('wifi_hotspot_works');
+    } else {
+      net = "Wi-Fi: "+t('wifi_hotspot_only');
+    }
+    $("net").innerHTML = net;
+    // show the saved network name in the SSID field, without clobbering typing
+    var w = $("wssid");
+    if(s.sta_ssid && !w.value && document.activeElement !== w) w.value = s.sta_ssid;
+    var armed = s.image && s.image.armed;
+    $("img").textContent = armed
+       ? t('img_loaded', {v:hx(s.image.ver), n:s.image.size, m:hx(s.image.manu), t:s.image.type})
+       : t('img_none');
+    $("send").textContent = armed ? t('btn_upload_new') : t('btn_upload');
     var pct = (s.image && s.image.size && s.offset) ? Math.min(100, Math.round(s.offset*100/s.image.size)) : 0;
-    var dev = s.cur_ver_valid ? "  ·  device firmware "+hx(s.cur_ver) : "";
-    var done = s.end_status===0 ? " ✓ done" : (s.end_status>0 ? " ✗ device status "+s.end_status : "");
+    var dev = s.cur_ver_valid ? "  ·  "+t('dev_fw')+" "+hx(s.cur_ver) : "";
+    var done = s.end_status===0 ? " ✓ "+t('done_ok') : (s.end_status>0 ? " ✗ "+t('done_fail')+" "+s.end_status : "");
     var note = "";
     if(!(s.end_status>=0) && s.blocks===0){
       var imgv = s.image && s.image.armed ? s.image.ver : null;
       if(s.resp_wait_s>=6 && !s.cur_ver_valid){
-        // never got any reply from this address → wrong Network ID / device not there
-        note = " <span class=warn>· no reply from Network ID "+(s.addr||"?")+" — check the ID (press Read to confirm the device exists).</span>";
+        note = " <span class=warn>· "+t('note_noreply',{a:(s.addr||"?")})+"</span>";
       } else if(s.offer_wait_s>=8 && s.cur_ver_valid && imgv!==null && s.cur_ver>=imgv){
-        note = " <span class=warn>· already up to date (device "+hx(s.cur_ver)+" ≥ image "+hx(imgv)+") — nothing to send.</span>";
+        note = " <span class=warn>· "+t('note_uptodate',{d:hx(s.cur_ver),i:hx(imgv)})+"</span>";
       } else if(s.offer_wait_s>=8){
-        note = " <span class=warn>· device did not start the transfer — try Notify, then Claim.</span>";
+        note = " <span class=warn>· "+t('note_nostart')+"</span>";
       }
     }
-    $("stat").innerHTML = "status: " + (s.active?"<b>active</b>":"idle")
-       + " · blocks "+s.blocks+" · "+pct+"%"+dev+done+note;
+    $("stat").innerHTML = t('status_label')+" " + (s.active?"<b>"+t('st_active')+"</b>":t('st_idle'))
+       + " · "+t('st_blocks')+" "+s.blocks+" · "+pct+"%"+dev+done+note;
+    var block = busy || (s.active && s.blocks > 0 && !(s.end_status >= 0));
+    $("offer").disabled = $("notify").disabled = $("claim").disabled = block;
+    if(!tgtInit){
+      tgtInit = true;
+      if(s.last_addr && s.last_addr !== "0000") $("addr").value = s.last_addr;
+      if(s.last_ep) $("ep").value = s.last_ep;
+    }
+    renderKnown(s.known);
+    var ic = $("impersCard");
+    if(ic){
+      ic.hidden = !s.pinned_tools;
+      if(s.pinned_tools)
+        $("impersState").textContent = (typeof s.impers === "number" && s.impers >= 0)
+          ? ("active — appearing as 0x" + ("000"+s.impers.toString(16)).slice(-4))
+          : "off";
+    }
     if(Array.isArray(s.log)) $("log").textContent = s.log.join("\n") || "—";
   }
   function poll(){ fetch("/status").then(function(r){return r.json();}).then(render).catch(function(){}); }
-  function doOp(op){ return fetch("/do?do="+op+"&"+q()).then(function(r){return r.json();}).then(render); }
 
-  $("read").onclick   = function(){ doOp("read"); };
-  // Update: read the device version first (so a non-answer = wrong ID, and an
-  // answer with an equal/newer version = "already up to date"), then offer.
-  $("offer").onclick  = function(){ doOp("read"); setTimeout(function(){ doOp("offer"); }, 900); };
-  $("notify").onclick = function(){ doOp("notify"); };
-  $("claim").onclick  = function(){ doOp("claim"); };
-  $("stop").onclick   = function(){ doOp("stop"); };
-  $("reset").onclick  = function(){ doOp("reset"); };
+  // short feedback line under the status (the periodic poll leaves it alone)
+  function setMsg(x, warn){ var m=$("msg"); m.textContent = x || ""; m.className = warn ? "warn" : ""; }
+  function needId(){
+    if(($("addr").value||"").replace(/^0x/i,"").trim()){ return false; }
+    setMsg(t('msg_enter_id'), true);
+    return true;
+  }
+  function doOp(op){
+    return fetch("/do?do="+op+"&"+q()).then(function(r){return r.json();})
+      .then(function(s){ render(s); if(s.msg && s.msg!=="ok") setMsg(t(s.msg)); return s; });
+  }
+  function setBusy(b){ busy = b; $("offer").disabled = $("notify").disabled = $("claim").disabled = b; }
+  function stopCheck(){ if(checkTimer){ clearInterval(checkTimer); checkTimer = null; } }
+
+  $("read").onclick = function(){ if(needId()) return; doOp("read"); };
+
+  $("save").onclick = function(){
+    var a = ($("addr").value||"").replace(/^0x/i,"").trim();
+    if(!a){ setMsg(t('msg_enter_id'), true); return; }
+    postForm("/known", "addr="+encodeURIComponent(a)+"&ep="+encodeURIComponent($("ep").value||"1")
+                        +"&desc="+encodeURIComponent($("desc").value||""));
+  };
+
+  // Update = check-then-offer: read the device first; only offer if it actually replies and is older
+  $("offer").onclick = function(){
+    if(needId()) return;
+    stopCheck();
+    setBusy(true);
+    setMsg(t('msg_checking'));
+    var started = Date.now();
+    fetch("/do?do=reset&"+q())
+      .then(function(){ return fetch("/do?do=read&"+q()); })
+      .then(function(r){ return r.json(); }).then(render).catch(function(){});
+    checkTimer = setInterval(function(){
+      fetch("/status").then(function(r){ return r.json(); }).then(function(s){
+        render(s);
+        if(s.cur_ver_valid){
+          stopCheck();
+          var imgv = (s.image && s.image.armed) ? s.image.ver : null;
+          if(imgv !== null && s.cur_ver >= imgv){
+            setBusy(false);
+            setMsg(t('msg_uptodate',{d:hx(s.cur_ver),i:hx(imgv)}), true);
+          } else {
+            doOp("offer");
+          }
+        } else if(Date.now() - started > 7000){
+          stopCheck();
+          setBusy(false);
+          setMsg(t('msg_noreply',{a:(s.addr||"?")}), true);
+        }
+      }).catch(function(){});
+    }, 500);
+  };
+  $("notify").onclick = function(){ if(needId()) return; stopCheck(); setBusy(true); doOp("notify"); };
+  $("claim").onclick  = function(){ if(needId()) return; stopCheck(); setBusy(true); doOp("claim"); };
+  $("stop").onclick   = function(){ stopCheck(); setBusy(false); doOp("stop"); };
+  $("reset").onclick  = function(){ doOp("reset"); setMsg(""); };
+
+  function postForm(url, body){
+    return fetch(url, { method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:body })
+      .then(function(r){ return r.json(); }).then(render).catch(function(){});
+  }
+  $("wconnect").onclick = function(){
+    var ssid = $("wssid").value || "";
+    if(!ssid){ alert(t('alert_wifi_name')); return; }
+    postForm("/wifi", "ssid="+encodeURIComponent(ssid)+"&pass="+encodeURIComponent($("wpass").value||""));
+  };
+  $("wforget").onclick = function(){ postForm("/wifi", "do=forget"); };
+
+  $("scan").onclick = function(){
+    if(!gJoined){ setMsg(t('msg_join_first'), true); return; }
+    $("scan").disabled = true; $("scanstop").disabled = false;
+    $("scanres").innerHTML = '<div class="mut">'+t('scan_scanning')+'</div>';
+    fetch("/scan", { method:"POST" }).then(function(r){ return r.json(); }).then(function(s){
+      renderScan(s); $("scan").disabled = s.running; $("scanstop").disabled = !s.running;
+      if(s.running && !scanTimer) scanTimer = setInterval(pollScan, 1200);
+    }).catch(function(){ $("scan").disabled = false; });
+  };
+  $("impon").onclick = function(){
+    var a = (($("impaddr").value||"0000").replace(/^0x/i,"").trim()) || "0000";
+    fetch("/impers?on=1&addr="+encodeURIComponent(a), {method:"POST"}).then(function(r){return r.json();}).then(render).catch(function(){});
+  };
+  $("impoff").onclick = function(){
+    fetch("/impers?on=0", {method:"POST"}).then(function(r){return r.json();}).then(render).catch(function(){});
+  };
+  $("scanstop").onclick = function(){
+    $("scanstop").disabled = true;
+    fetch("/scan?do=stop", { method:"POST" }).then(function(r){ return r.json(); }).then(function(s){
+      renderScan(s); $("scan").disabled = s.running;
+      if(scanTimer){ clearInterval(scanTimer); scanTimer = null; }
+    }).catch(function(){});
+  };
+  $("weye").onclick = function(){
+    var p = $("wpass"), show = p.type === "password";
+    p.type = show ? "text" : "password";
+    this.textContent = show ? "🙈" : "👁";
+  };
 
   $("send").onclick = function(){
     var f = $("file").files[0];
-    if(!f){ alert("Choose a .ota file first"); return; }
-    var fr = new FileReader();
-    fr.onload = function(){
-      $("send").disabled = true; $("up").style.width = "30%";
-      fetch("/image", { method:"POST", body: fr.result, headers:{"Content-Type":"application/octet-stream"} })
-        .then(function(r){ return r.json(); })
-        .then(function(s){ $("up").style.width="100%"; render(s); setTimeout(function(){$("up").style.width="0";},800); })
-        .catch(function(){ $("img").textContent = "upload failed"; })
-        .finally(function(){ $("send").disabled = false; });
+    if(!f){ alert(t('alert_pick_file')); return; }
+    var xhr = new XMLHttpRequest();
+    $("send").disabled = true;
+    $("up").style.width = "0";
+    xhr.upload.onprogress = function(e){
+      if(e.lengthComputable) $("up").style.width = Math.round(e.loaded * 100 / e.total) + "%";
     };
-    fr.readAsArrayBuffer(f);
+    xhr.upload.onload = function(){ $("up").style.width = "100%"; $("img").textContent = t('img_writing'); };
+    xhr.onload = function(){
+      $("send").disabled = false;
+      $("up").style.width = "100%";
+      try { render(JSON.parse(xhr.responseText)); } catch(e){ $("img").textContent = t('img_done'); }
+    };
+    xhr.onerror = function(){ $("send").disabled = false; $("up").style.width = "0"; $("img").textContent = t('img_failed'); };
+    xhr.open("POST", "/image");
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.send(f);
   };
 
-  poll(); setInterval(poll, 2000);
+  setLang(lang);                        // apply the initial language to all static text
+  poll(); setInterval(poll, 2000); pollScan();
 })();
 </script>
 </body>
